@@ -130,21 +130,30 @@ const GLIDE_CHAIN = CLUSTER === "devnet" ? "solana:103" : "solana:101";
 
 const GLIDE_THEME = {
   colorScheme: "dark",
-  colorModalBackdrop: "rgba(5, 6, 12, 0.75)",
+  colorModalBackdrop: "rgba(5, 6, 12, 0.55)",
   colorModalBackground: "#13141f",
   colorModalBorder: "#252838",
   colorBackgroundSecondary: "#1a1c2a",
   colorTextPrimary: "#e8e9f3",
   colorTextSecondary: "#8a8fa8",
   colorPrimaryButtonBackground: "#22c55e",
+  buttonPrimaryBackground: "#22c55e",
   buttonPrimaryForeground: "#0b0c14",
+  buttonPrimaryBorderColor: "#16a34a",
+  buttonPrimaryBorderWidth: "1px",
+  buttonSecondaryBackground: "#1a1c2a",
+  buttonSecondaryBorderColor: "#2c3045",
+  buttonSecondaryBorderWidth: "1px",
+  colorAlertBackground: "#1a1c2a",
+  colorAlertBorder: "#2c3045",
+  colorAlertAccent: "#ffb800",
   modalBorderRadius: "20px",
   buttonPrimaryBorderRadius: "14px",
   buttonSecondaryBorderRadius: "14px",
 };
 
-/* Safety net around Glide's full-screen iframe: a close button above it, and a watchdog that
- * removes it if the widget never reports that it opened (e.g. it crashed while loading). */
+/* Safety net while Glide's full-screen iframe loads: a close button above it and a watchdog that
+ * removes it if the widget never reports that it opened. Both go away once Glide is up. */
 const GLIDE_IFRAME_ID = "glide-deposit-iframe";
 let glideWatchdog: ReturnType<typeof setTimeout> | null = null;
 
@@ -200,17 +209,15 @@ export function useDeposit(onDeposited?: () => void, onError?: (msg: string) => 
     setTimeout(() => void refresh(), 15_000);
     cb.current?.();
   }, [refresh]);
-  const onOpen = useCallback(() => {
-    // the widget rendered: drop the watchdog, keep the close button
-    if (glideWatchdog) clearTimeout(glideWatchdog);
-    glideWatchdog = null;
-  }, []);
+  // the widget rendered: Glide has its own close button, so drop ours and the watchdog
+  const onOpen = useCallback(() => removeGlideOverlay(), []);
   const onClose = useCallback(() => removeGlideOverlay(), []);
   const { openGlideDeposit } = useGlideDeposit({
     app: "rankedbet",
     recipient: me?.wallet ?? undefined,
     chainId: GLIDE_CHAIN,
     currencyId: "usd-coin",
+    mode: "deposit",
     appMetadata: { name: "RankedBet" },
     theme: GLIDE_THEME,
     onOpen,

@@ -80,3 +80,18 @@ body { font-family: var(--font-rubik), system-ui, sans-serif; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #262940; border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* legal pages */
+.legal { color: #c3c6da; font-size: 15px; line-height: 1.7; }
+.legal h2 { font-family: var(--font-lilita); color: #fff; font-size: 22px; letter-spacing: .01em; margin: 2rem 0 .6rem; scroll-margin-top: 110px; }
+.legal h2:first-child { margin-top: 0; }
+.legal h3 { color: #fff; font-weight: 600; margin: 1.2rem 0 .4rem; }
+.legal p { margin: .6rem 0; }
+.legal ul { list-style: disc; padding-left: 1.4rem; margin: .6rem 0; }
+.legal ol { list-style: lower-alpha; padding-left: 1.6rem; margin: .6rem 0; }
+.legal li { margin: .3rem 0; }
+.legal a { color: #ffb800; }
+.legal a:hover { text-decoration: underline; }
+.legal strong { color: #fff; }
+.legal .caps { text-transform: uppercase; font-size: 13.5px; letter-spacing: .01em; }
+.legal .callout { border: 1px solid #252838; background: #1a1c2a; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }

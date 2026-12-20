@@ -25,7 +25,7 @@ export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
   const canClaim = me && me.lastDaily !== new Date().toISOString().slice(0, 10);
 
   return (
-    <header className="sticky top-0 z-50 h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
+    <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
       <button className="lg:hidden btn btn-dark !px-3 !py-2 text-sm" onClick={onToggleChat} aria-label="Toggle chat">
         💬
       </button>
