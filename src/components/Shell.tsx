@@ -20,8 +20,10 @@ function CollapseIcon({ flip = false }: { flip?: boolean }) {
   );
 }
 
+const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
+
 const tab =
-  "hidden lg:grid place-items-center w-11 h-11 rounded-xl border border-line bg-[#13141f] text-[#c9cbe0] hover:text-white hover:border-[#3a3f58] shadow-[0_4px_14px_rgba(0,0,0,.45)] transition-colors";
+  "place-items-center w-11 h-11 rounded-xl border border-line bg-[#13141f] text-[#c9cbe0] hover:text-white hover:border-[#3a3f58] shadow-[0_4px_14px_rgba(0,0,0,.45)] transition-colors";
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [chatOpen, setChatOpen] = useState(false); // mobile overlay
@@ -40,7 +42,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen stars flex flex-col">
         <div className="sticky top-0 z-50">
           <StatsBar />
-          <TopNav onToggleChat={() => setChatOpen((v) => !v)} />
+          <TopNav />
         </div>
         <div className="flex flex-1 min-h-0">
           <aside
@@ -49,25 +51,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <ChatSidebar />
             <button
               type="button"
-              onClick={() => setChatCollapsed(true)}
+              onClick={() => (isDesktop() ? setChatCollapsed(true) : setChatOpen(false))}
               aria-label="Minimize chat"
               title="Minimize chat"
-              className={`${tab} absolute -right-[56px] bottom-[18px]`}
+              className={`${tab} grid absolute max-lg:!w-10 max-lg:!h-10 max-lg:right-3 max-lg:top-2 lg:-right-[56px] lg:bottom-[18px]`}
             >
               <CollapseIcon />
             </button>
           </aside>
-          {collapsed && (
-            <button
-              type="button"
-              onClick={() => setChatCollapsed(false)}
-              aria-label="Open chat"
-              title="Open chat"
-              className={`${tab} fixed left-3 bottom-[18px] z-30`}
-            >
-              <CollapseIcon flip />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => (isDesktop() ? setChatCollapsed(false) : setChatOpen(true))}
+            aria-label="Open chat"
+            title="Open chat"
+            className={`${tab} ${chatOpen ? "hidden" : "grid"} ${collapsed ? "lg:grid" : "lg:hidden"} fixed left-3 bottom-[18px] z-30`}
+          >
+            <CollapseIcon flip />
+          </button>
           <main className="flex-1 min-w-0 flex flex-col">
             <div className="flex-1">{children}</div>
             <Footer />

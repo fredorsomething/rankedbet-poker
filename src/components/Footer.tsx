@@ -50,7 +50,7 @@ export default function Footer() {
             </Link>
             <p className="text-muted mt-4 text-[15px]">The no-rake poker room on Solana.</p>
             <p className="text-muted mt-4 text-sm leading-relaxed max-w-sm">
-              RankedBet is a peer-to-peer poker room{SITE.operator !== SITE.name ? ` operated by ${SITE.operator}` : ""}. Players compete against each
+              RankedBet is a peer-to-peer poker room{SITE.operator.toLowerCase() !== SITE.name.toLowerCase() ? ` operated by ${SITE.operator}` : ""}. Players compete against each
               other, never against the house, and balances stay in each player&apos;s own embedded wallet.
               {SITE.address && <span className="block mt-3">{SITE.address}</span>}
             </p>

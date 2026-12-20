@@ -57,7 +57,7 @@ export default function ChatSidebar() {
           <span className="w-2.5 h-2.5 rounded-full bg-win shadow-[0_0_10px_#22c55e]" />
           Online {online !== null && <span className="text-muted">({online})</span>}
         </div>
-        <span className="text-xs text-muted font-semibold">GLOBAL CHAT</span>
+        <span className="text-xs text-muted font-semibold max-lg:hidden">GLOBAL CHAT</span>
       </div>
       <div
         ref={box}

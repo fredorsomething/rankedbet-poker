@@ -16,7 +16,7 @@ const NAV = [
   { href: "/fairness", label: "Fairness", icon: "🛡️" },
 ];
 
-export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
+export default function TopNav() {
   const { ready, authenticated, me, login, logout } = useApp();
   const { info } = useWallet();
   const deposit = useDeposit();
@@ -26,9 +26,6 @@ export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
 
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
-      <button className="lg:hidden btn btn-dark !px-3 !py-2 text-sm" onClick={onToggleChat} aria-label="Toggle chat">
-        💬
-      </button>
       <Link href="/" className="flex items-center gap-2 shrink-0">
         <span className="text-2xl">♠️</span>
         <span className="font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]">

@@ -3,15 +3,15 @@ export const SITE = {
   name: "RankedBet",
   domain: "rankedbet.com",
   /** Legal name of the operator, e.g. "RankedBet Ltd". */
-  operator: process.env.NEXT_PUBLIC_LEGAL_ENTITY || "RankedBet",
+  operator: process.env.NEXT_PUBLIC_LEGAL_ENTITY || "Rankedbet",
   /** Registered address of the operator (shown in the footer and Terms when set). */
   address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "",
-  /** Governing law / courts, e.g. "the Republic of Cyprus". */
-  jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || "",
+  /** Governing law and seat of disputes. */
+  jurisdiction: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || "the Republic of Cyprus",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@rankedbet.com",
   socials: {
-    x: process.env.NEXT_PUBLIC_X_URL || "",
-    discord: process.env.NEXT_PUBLIC_DISCORD_URL || "",
+    x: process.env.NEXT_PUBLIC_X_URL || "https://x.com/rankedbet",
+    discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/HmJqfhvvyD",
   },
   termsUpdated: "December 20, 2026",
   privacyUpdated: "December 20, 2026",

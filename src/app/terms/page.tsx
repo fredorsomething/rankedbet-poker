@@ -321,7 +321,7 @@ export default function TermsPage() {
       </p>
       <p className="caps">
         If the dispute is not resolved within 30 days, it will be finally settled by confidential binding arbitration before a single arbitrator, conducted
-        in English, on an individual basis only. You and RankedBet each waive the right to a trial by jury and the right to bring or take part in any class,
+        in English{SITE.jurisdiction ? `, seated in ${SITE.jurisdiction}` : ""}, on an individual basis only. You and RankedBet each waive the right to a trial by jury and the right to bring or take part in any class,
         collective or representative action. Either party may still bring an individual claim in a small-claims court that has jurisdiction, or seek urgent
         injunctive relief from a competent court. If this arbitration agreement is found to be unenforceable, the dispute will be decided by the competent
         courts of the jurisdiction named above.

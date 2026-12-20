@@ -127,7 +127,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
   const winnerSeats = new Set((view?.phase === "complete" ? view.winners : []).map((w) => w.seat));
 
   return (
-    <div className="p-3 sm:p-5 max-w-[1300px] mx-auto">
+    <div className="p-3 sm:p-5 max-lg:pb-20 max-w-[1300px] mx-auto">
       <div className="flex flex-wrap items-center gap-3 mb-3">
         <Link href="/" className="btn btn-dark !py-1.5 !px-3 text-sm">
           ← Lobby
