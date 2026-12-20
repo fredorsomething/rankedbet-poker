@@ -4,7 +4,7 @@ import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useGlideDeposit } from "@paywithglide/glide-react";
-import { CLUSTER, PRIVY_SOLANA_CHAIN, USDC_MINT } from "@/lib/config";
+import { CLUSTER, PRIVY_SOLANA_CHAIN } from "@/lib/config";
 import { useApp } from "./Providers";
 import { usePoll } from "./ui";
 
@@ -143,17 +143,56 @@ const GLIDE_THEME = {
   buttonSecondaryBorderRadius: "14px",
 };
 
+/* Safety net around Glide's full-screen iframe: a close button above it, and a watchdog that
+ * removes it if the widget never reports that it opened (e.g. it crashed while loading). */
+const GLIDE_IFRAME_ID = "glide-deposit-iframe";
+let glideWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+function removeGlideOverlay() {
+  if (glideWatchdog) clearTimeout(glideWatchdog);
+  glideWatchdog = null;
+  document.getElementById("rb-glide-close")?.remove();
+}
+
+function closeGlide() {
+  removeGlideOverlay();
+  document.getElementById(GLIDE_IFRAME_ID)?.remove();
+  document.body.classList.remove("glide-deposit-open");
+}
+
+function showGlideOverlay(onTimeout: () => void) {
+  removeGlideOverlay();
+  const btn = document.createElement("button");
+  btn.id = "rb-glide-close";
+  btn.type = "button";
+  btn.textContent = "✕ Close";
+  btn.setAttribute(
+    "style",
+    "position:fixed;top:12px;right:12px;z-index:1000000;padding:8px 14px;border-radius:12px;border:1px solid #252838;" +
+      "background:#13141f;color:#e8e9f3;font:600 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5)",
+  );
+  btn.onclick = closeGlide;
+  document.body.appendChild(btn);
+  glideWatchdog = setTimeout(() => {
+    glideWatchdog = null;
+    closeGlide();
+    onTimeout();
+  }, 20_000);
+}
+
 /**
  * Glide deposit modal: any token on any chain, card or exchange, arriving as USDC on Solana
  * straight into the player's own Privy embedded wallet.
  */
-export function useDeposit(onDeposited?: () => void) {
+export function useDeposit(onDeposited?: () => void, onError?: (msg: string) => void) {
   const { me } = useApp();
   const { refresh } = useWallet();
   const cb = useRef(onDeposited);
+  const errCb = useRef(onError);
   useEffect(() => {
     cb.current = onDeposited;
-  }, [onDeposited]);
+    errCb.current = onError;
+  }, [onDeposited, onError]);
   const onSuccess = useCallback(() => {
     void refresh();
     // the RPC can lag the fulfilment by a few seconds
@@ -161,20 +200,35 @@ export function useDeposit(onDeposited?: () => void) {
     setTimeout(() => void refresh(), 15_000);
     cb.current?.();
   }, [refresh]);
+  const onOpen = useCallback(() => {
+    // the widget rendered: drop the watchdog, keep the close button
+    if (glideWatchdog) clearTimeout(glideWatchdog);
+    glideWatchdog = null;
+  }, []);
+  const onClose = useCallback(() => removeGlideOverlay(), []);
   const { openGlideDeposit } = useGlideDeposit({
     app: "rankedbet",
     recipient: me?.wallet ?? undefined,
     chainId: GLIDE_CHAIN,
-    currencyId: `${GLIDE_CHAIN}/token:${USDC_MINT}`,
+    currencyId: "usd-coin",
     appMetadata: { name: "RankedBet" },
     theme: GLIDE_THEME,
+    onOpen,
+    onClose,
     onSuccess,
   });
   return {
     ready: !!me?.wallet,
     open: useCallback(() => {
       if (!me?.wallet) throw new Error("Your wallet is still being created. Try again in a second.");
-      openGlideDeposit();
+      closeGlide(); // clear any stuck widget from an earlier attempt
+      showGlideOverlay(() => (errCb.current ?? console.warn)("The deposit window didn't load. Please try again in a moment."));
+      try {
+        openGlideDeposit();
+      } catch (e) {
+        closeGlide();
+        throw e;
+      }
     }, [me?.wallet, openGlideDeposit]),
   };
 }

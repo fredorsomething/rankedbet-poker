@@ -32,7 +32,10 @@ export default function WalletPage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
-  const deposit = useDeposit(() => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }));
+  const deposit = useDeposit(
+    () => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }),
+    (msg) => setToast({ msg, kind: "error" }),
+  );
 
   if (!authenticated) {
     return (
