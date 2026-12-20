@@ -95,7 +95,7 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
           className={`relative shrink-0 w-[92px] h-[46px] rounded-full border-2 transition-colors disabled:opacity-60 ${on ? "bg-win/80 border-win" : "bg-panel2 border-line"}`}
         >
           <span
-            className={`absolute top-1/2 -translate-y-1/2 w-[36px] h-[36px] rounded-full bg-white shadow-lg transition-all grid place-items-center text-sm ${on ? "left-[48px]" : "left-[4px]"}`}
+            className={`absolute top-1/2 -translate-y-1/2 w-[36px] h-[36px] rounded-full bg-white shadow-lg transition-all grid place-items-center text-sm font-bold text-win ${on ? "left-[48px]" : "left-[4px]"}`}
           >
             {busy ? "…" : on ? "✓" : ""}
           </span>
