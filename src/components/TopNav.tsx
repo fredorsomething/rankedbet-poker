@@ -6,7 +6,7 @@ import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { levelFromXp } from "@/lib/progression";
 import { useApp } from "./Providers";
-import { spendableOf, useWallet } from "./hooks";
+import { spendableOf, useDeposit, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
 
 const NAV = [
@@ -19,6 +19,7 @@ const NAV = [
 export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
   const { ready, authenticated, me, login, logout } = useApp();
   const { info } = useWallet();
+  const deposit = useDeposit();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const canClaim = me && me.lastDaily !== new Date().toISOString().slice(0, 10);
@@ -53,7 +54,7 @@ export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
       <div className="ml-auto flex items-center gap-2">
         {ready && authenticated && me ? (
           <>
-            <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl pl-3 pr-1 py-1 hover:border-violet/60">
+            <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-3 py-1.5 hover:border-violet/60">
               <span className="text-[#2775ca] text-lg">●</span>
               <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
@@ -61,8 +62,10 @@ export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
                   🌱
                 </span>
               )}
-              <span className="btn btn-green !py-1 !px-3 text-sm">Deposit</span>
             </Link>
+            <button type="button" className="btn btn-green !py-1.5 !px-3 text-sm" disabled={!deposit.ready} onClick={() => deposit.ready && deposit.open()}>
+              Deposit
+            </button>
             <div className="relative">
               <button onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-2 py-1.5">
                 <span className="text-xl">{me.avatar}</span>

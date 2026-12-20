@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@paywithglide/glide-react": "^0.0.54",
     "@privy-io/react-auth": "^3.54.0",
     "@solana-program/memo": "^0.16.0",
     "@solana-program/system": "^0.16.0",

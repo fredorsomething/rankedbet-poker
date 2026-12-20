@@ -1,10 +1,10 @@
 "use client";
 
-import { useExportWallet, useFundWallet } from "@privy-io/react-auth/solana";
+import { useExportWallet } from "@privy-io/react-auth/solana";
 import { useState } from "react";
-import { EXPLORER, EXPLORER_ADDR, PRIVY_SOLANA_CHAIN, fmtUsd } from "@/lib/config";
+import { EXPLORER, EXPLORER_ADDR, fmtUsd } from "@/lib/config";
 import { useApp } from "./Providers";
-import { spendableOf, useSigner, useWallet } from "./hooks";
+import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import EarnCard from "./EarnCard";
 import { Toast, shortAddr } from "./ui";
 
@@ -25,7 +25,6 @@ export default function WalletPage() {
   const { info, refresh } = useWallet();
   const total = spendableOf(info);
   const saved = info?.earn?.value ?? 0;
-  const { fundWallet } = useFundWallet();
   const { exportWallet } = useExportWallet();
   const sign = useSigner();
   const [dest, setDest] = useState("");
@@ -33,6 +32,7 @@ export default function WalletPage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
+  const deposit = useDeposit(() => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }));
 
   if (!authenticated) {
     return (
@@ -94,13 +94,16 @@ export default function WalletPage() {
             <div className="flex flex-wrap gap-2 mt-5">
               <button
                 className="btn btn-green text-lg"
-                disabled={!wallet}
-                onClick={() =>
-                  wallet &&
-                  fundWallet({ address: wallet, options: { chain: PRIVY_SOLANA_CHAIN, asset: "USDC", amount: "25" } }).then(() => refresh()).catch((e) => setToast({ msg: e.message, kind: "error" }))
-                }
+                disabled={!deposit.ready}
+                onClick={() => {
+                  try {
+                    deposit.open();
+                  } catch (e) {
+                    setToast({ msg: (e as Error).message, kind: "error" });
+                  }
+                }}
               >
-                💳 Buy USDC with card
+                ⚡ Deposit
               </button>
               <button
                 className="btn btn-dark"
@@ -142,7 +145,9 @@ export default function WalletPage() {
         <div className="panel p-5">
           <div className="font-display text-xl mb-1">Deposit</div>
           <p className="text-muted text-sm mb-3">
-            Send <b className="text-white">USDC on Solana</b> to your address from any exchange or wallet, or buy with a card above. You don&apos;t need SOL: we cover the network fees on every buy-in and withdrawal.
+            Hit <b className="text-white">⚡ Deposit</b> to pay with a card, Apple Pay, an exchange, or almost any token on any chain: it arrives as{" "}
+            <b className="text-white">USDC on Solana</b> in your own wallet. Already have Solana USDC? Send it straight to your address below. You never need SOL:
+            we cover the network fees.
           </p>
           <div className="bg-black/30 border border-line rounded-xl p-3 font-mono text-sm break-all">{wallet ?? "Creating your wallet…"}</div>
           {wallet && (

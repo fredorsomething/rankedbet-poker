@@ -6,7 +6,7 @@ import { fmtUsd, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
 import { evaluate } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
-import { useSigner, spendableOf, useWallet } from "./hooks";
+import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { Modal, PlayingCard, RankTag, Toast, useNow, usePoll } from "./ui";
 
 type Resp = { view: TableView; serverTime: number };
@@ -253,9 +253,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
                   <div className="text-muted">
                     Pick an open <b className="text-white">SIT</b> spot to buy in. You have{" "}
                     <b className="text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</b> USDC in your wallet.{" "}
-                    <Link href="/wallet" className="text-gold hover:underline">
-                      Deposit →
-                    </Link>
+                    <DepositLink className="text-gold hover:underline">Deposit →</DepositLink>
                   </div>
                 ) : (
                   <div className="flex items-center gap-3">
@@ -524,12 +522,20 @@ function BuyInModal({
             <p className="text-muted">
               You need at least <b className="text-white">{fmtUsd(def.minBuyin)}</b> USDC to sit here.
             </p>
-            <Link href="/wallet" className="btn btn-green w-full text-lg">
-              Deposit USDC
-            </Link>
+            <DepositLink className="btn btn-green w-full text-lg">Deposit USDC</DepositLink>
           </>
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Opens the Glide deposit modal (any token / card → USDC in the player's wallet). */
+function DepositLink({ className, children }: { className: string; children: React.ReactNode }) {
+  const deposit = useDeposit();
+  return (
+    <button type="button" className={className} disabled={!deposit.ready} onClick={() => deposit.ready && deposit.open()}>
+      {children}
+    </button>
   );
 }

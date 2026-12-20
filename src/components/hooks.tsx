@@ -3,7 +3,8 @@
 import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { PRIVY_SOLANA_CHAIN } from "@/lib/config";
+import { useGlideDeposit } from "@paywithglide/glide-react";
+import { CLUSTER, PRIVY_SOLANA_CHAIN, USDC_MINT } from "@/lib/config";
 import { useApp } from "./Providers";
 import { usePoll } from "./ui";
 
@@ -122,3 +123,58 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useWallet = () => useContext(WalletCtx);
+
+/* ------------------------------ deposits ------------------------------ */
+
+const GLIDE_CHAIN = CLUSTER === "devnet" ? "solana:103" : "solana:101";
+
+const GLIDE_THEME = {
+  colorScheme: "dark",
+  colorModalBackdrop: "rgba(5, 6, 12, 0.75)",
+  colorModalBackground: "#13141f",
+  colorModalBorder: "#252838",
+  colorBackgroundSecondary: "#1a1c2a",
+  colorTextPrimary: "#e8e9f3",
+  colorTextSecondary: "#8a8fa8",
+  colorPrimaryButtonBackground: "#22c55e",
+  buttonPrimaryForeground: "#0b0c14",
+  modalBorderRadius: "20px",
+  buttonPrimaryBorderRadius: "14px",
+  buttonSecondaryBorderRadius: "14px",
+};
+
+/**
+ * Glide deposit modal: any token on any chain, card or exchange, arriving as USDC on Solana
+ * straight into the player's own Privy embedded wallet.
+ */
+export function useDeposit(onDeposited?: () => void) {
+  const { me } = useApp();
+  const { refresh } = useWallet();
+  const cb = useRef(onDeposited);
+  useEffect(() => {
+    cb.current = onDeposited;
+  }, [onDeposited]);
+  const onSuccess = useCallback(() => {
+    void refresh();
+    // the RPC can lag the fulfilment by a few seconds
+    setTimeout(() => void refresh(), 5_000);
+    setTimeout(() => void refresh(), 15_000);
+    cb.current?.();
+  }, [refresh]);
+  const { openGlideDeposit } = useGlideDeposit({
+    app: "rankedbet",
+    recipient: me?.wallet ?? undefined,
+    chainId: GLIDE_CHAIN,
+    currencyId: `${GLIDE_CHAIN}/token:${USDC_MINT}`,
+    appMetadata: { name: "RankedBet" },
+    theme: GLIDE_THEME,
+    onSuccess,
+  });
+  return {
+    ready: !!me?.wallet,
+    open: useCallback(() => {
+      if (!me?.wallet) throw new Error("Your wallet is still being created. Try again in a second.");
+      openGlideDeposit();
+    }, [me?.wallet, openGlideDeposit]),
+  };
+}
