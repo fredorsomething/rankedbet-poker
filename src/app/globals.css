@@ -15,6 +15,10 @@
 }
 
 html, body { background: #0b0c14; color: #e8e9f3; }
+/* Declare the dark scheme so it matches Glide's dark iframe. When an iframe's scheme differs from
+ * the page's, browsers paint the iframe opaque and the whole site behind Glide's popup goes black. */
+html { color-scheme: dark; }
+#glide-deposit-iframe { color-scheme: dark; }
 body { font-family: var(--font-rubik), system-ui, sans-serif; }
 
 /* subtle starfield like the inspo */
