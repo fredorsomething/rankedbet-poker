@@ -19,7 +19,6 @@ import { connection } from "./solana";
 
 export const KLEND = new PublicKey("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
 export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF");
-export const KAMINO_USDC_RESERVE = new PublicKey(process.env.KAMINO_USDC_RESERVE || "D6q6wuQSrifJKZYpR1M8R4YsmmV8aSNF7mBXNhjrpcpP");
 export const EARN_AVAILABLE = CLUSTER === "mainnet-beta" && process.env.EARN_DISABLED !== "1";
 
 const NULL_PUBKEY = "nu11111111111111111111111111111111111111111";
@@ -92,13 +91,43 @@ function parseReserve(address: PublicKey, d: Buffer): Reserve {
 }
 
 let cache: { at: number; r: Reserve } | null = null;
+let reserveAddress: Promise<PublicKey> | null = null;
+
+/** The main market's USDC reserve: from env, else found on-chain once (largest USDC reserve of the market). */
+function usdcReserveAddress(): Promise<PublicKey> {
+  if (process.env.KAMINO_USDC_RESERVE) return Promise.resolve(new PublicKey(process.env.KAMINO_USDC_RESERVE));
+  if (!reserveAddress) {
+    reserveAddress = (async () => {
+      const accs = await connection().getProgramAccounts(KLEND, {
+        commitment: "confirmed",
+        filters: [
+          { dataSize: RESERVE_SIZE },
+          { memcmp: { offset: 32, bytes: KAMINO_MARKET.toBase58() } },
+          { memcmp: { offset: 128, bytes: USDC_MINT } },
+        ],
+      });
+      if (!accs.length) throw new Error("Kamino USDC reserve not found");
+      const best = accs
+        .map((a) => parseReserve(a.pubkey, a.account.data))
+        .filter((r) => r.status === 0)
+        .sort((a, b) => b.totalSupply - a.totalSupply)[0];
+      if (!best) throw new Error("Kamino USDC reserve is not active");
+      return best.address;
+    })().catch((e) => {
+      reserveAddress = null;
+      throw e;
+    });
+  }
+  return reserveAddress;
+}
 
 export async function loadReserve(maxAgeMs = 15_000): Promise<Reserve> {
   if (cache && Date.now() - cache.at < maxAgeMs) return cache.r;
-  const acc = await connection().getAccountInfo(KAMINO_USDC_RESERVE, "confirmed");
+  const address = await usdcReserveAddress();
+  const acc = await connection().getAccountInfo(address, "confirmed");
   if (!acc) throw new Error("Kamino USDC reserve not found");
   if (!acc.owner.equals(KLEND) || acc.data.length < RESERVE_SIZE) throw new Error("Unexpected Kamino reserve account");
-  const r = parseReserve(KAMINO_USDC_RESERVE, acc.data);
+  const r = parseReserve(address, acc.data);
   if (!r.lendingMarket.equals(KAMINO_MARKET)) throw new Error("Kamino reserve belongs to another market");
   if (r.liquidityMint.toBase58() !== USDC_MINT) throw new Error("Kamino reserve is not the USDC reserve");
   cache = { at: Date.now(), r };

@@ -51,7 +51,7 @@ export const GET = handle(async (req: Request) => {
     const r = await loadReserve(0);
     const out: Record<string, unknown> = {
       reserve: {
-        status: r.status, blockCtokenUsage: r.blockCtokenUsage, blocked: reserveBlocked(r), apy: supplyApy(r),
+        address: r.address.toBase58(), status: r.status, blockCtokenUsage: r.blockCtokenUsage, blocked: reserveBlocked(r), apy: supplyApy(r),
         totalSupply: r.totalSupply / 1e6, borrowed: r.borrowed / 1e6, collateralMint: r.collateralMint.toBase58(),
         tokenProgram: r.liquidityTokenProgram.toBase58(), curve: r.curve, take: r.protocolTakeRatePct,
         oracles: Object.fromEntries(Object.entries(r.oracles).map(([k, v]) => [k, v?.toBase58() ?? null])),

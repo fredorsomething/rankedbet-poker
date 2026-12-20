@@ -1,10 +1,13 @@
 import "server-only";
 import { db, type UserRow } from "./db";
 import { bad } from "./api";
+import { PublicKey } from "@solana/web3.js";
+import { EARN_AVAILABLE, depositIxs, loadReserve, redeemIxs, reserveBlocked, spendable, usdcToCtokens } from "./earn";
 import {
   broadcastAndConfirm,
   buildPayout,
   buildUserTransfer,
+  buildUserTx,
   cosignAndSend,
   escrow,
   isValidAddress,
@@ -22,8 +25,8 @@ type Profile = UserRow & { username: string; wallet: string };
 export async function prepareBuyIn(u: Profile, tableId: string, seatIdx: number, amount: number) {
   // lazy import to avoid a cycle (game -> payments -> game)
   const { withTable, reserveSeatIn } = await import("./game");
-  const bal = await usdcBalance(u.wallet);
-  if (bal < amount) throw bad(`Not enough USDC in your wallet (have $${(bal / 1e6).toFixed(2)}). Deposit first.`);
+  const bal = await spendable(u.wallet);
+  if (bal.total < amount) throw bad(`Not enough USDC in your wallet (have $${(bal.total / 1e6).toFixed(2)}). Deposit first.`);
   const e = await escrow();
   const gas = await solBalance(e.address.toBase58());
   if (gas < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
@@ -150,8 +153,8 @@ export async function prepareWithdraw(u: Profile, destination: string, amount: n
   if (!isValidAddress(destination)) throw bad("Enter a valid Solana wallet address");
   if (destination === u.wallet) throw bad("That's your own wallet");
   if (!Number.isInteger(amount) || amount < 1_000_000) throw bad("Minimum withdrawal is $1");
-  const bal = await usdcBalance(u.wallet);
-  if (amount > bal) throw bad("Amount exceeds your wallet balance");
+  const bal = await spendable(u.wallet);
+  if (amount > bal.total) throw bad("Amount exceeds your wallet balance");
   const sql = await db();
   const [{ n }] = await sql<{ n: number }[]>`
     select count(*)::int as n from withdrawals where user_id = ${u.id} and status in ('sent','confirmed') and created_at > now() - interval '24 hours'`;
@@ -179,6 +182,75 @@ export async function completeWithdraw(u: Profile, withdrawalId: string, signedT
     return { signature: sent.signature };
   } catch (err) {
     await sql`update withdrawals set status = case when signature is null then 'failed' else status end, error = ${(err as Error).message}, updated_at = now() where id = ${w.id}`;
+    throw bad((err as Error).message);
+  }
+}
+
+/* ============================== SAVINGS ============================== */
+
+const MIN_EARN_DEPOSIT = 1_000_000;
+
+export async function setEarn(u: Profile, on: boolean) {
+  if (on && !EARN_AVAILABLE) throw bad("Savings aren't available on this network");
+  const sql = await db();
+  await sql`update users set earn_on = ${on} where id = ${u.id}`;
+  return { on };
+}
+
+/** 'deposit': idle wallet USDC (all, or `amount`) into Kamino. 'withdraw': `amount` (or all) back to the wallet. */
+export async function prepareEarn(u: Profile, kind: "deposit" | "withdraw", amount: number | "all") {
+  if (!EARN_AVAILABLE) throw bad("Savings aren't available on this network");
+  const sql = await db();
+  const [{ n }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from earn_txs where user_id = ${u.id} and status <> 'created' and created_at > now() - interval '1 hour'`;
+  if (n >= 30) throw bad("Too many savings moves this hour. Try again later.");
+  const e = await escrow();
+  const gas = await solBalance(e.address.toBase58());
+  if (gas < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
+  const owner = new PublicKey(u.wallet);
+  const bal = await spendable(u.wallet);
+  const r = await loadReserve(0);
+  let ixs;
+  let recorded: number;
+  if (kind === "deposit") {
+    const blocked = reserveBlocked(r);
+    if (blocked) throw bad(blocked);
+    const amt = amount === "all" ? bal.usdc : Math.min(Math.round(amount), bal.usdc);
+    if (amt < MIN_EARN_DEPOSIT) throw bad("You need at least $1 of idle USDC to move into savings");
+    ixs = await depositIxs(owner, e.address, BigInt(amt));
+    recorded = amt;
+  } else {
+    if (bal.ctokens === BigInt(0)) throw bad("Nothing in savings");
+    let ctokens = bal.ctokens;
+    recorded = bal.earn;
+    if (amount !== "all" && amount < bal.earn) {
+      ctokens = usdcToCtokens(r, BigInt(Math.round(amount)));
+      if (ctokens > bal.ctokens) ctokens = bal.ctokens;
+      recorded = Math.round(amount);
+    }
+    ixs = await redeemIxs(owner, e.address, ctokens);
+  }
+  const t = await buildUserTx(ixs, 300_000);
+  const [row] = await sql<{ id: string }[]>`
+    insert into earn_txs (user_id, kind, amount, message, last_valid_height)
+    values (${u.id}, ${kind}, ${recorded}, ${t.message}, ${t.lastValidBlockHeight}) returning id`;
+  return { earnId: row.id, transaction: t.transaction, amount: recorded };
+}
+
+export async function completeEarn(u: Profile, earnId: string, signedTx: string) {
+  const sql = await db();
+  const [w] = await sql<{ id: string; message: string }[]>`
+    update earn_txs set status = 'submitting', updated_at = now()
+    where id = ${earnId} and user_id = ${u.id} and status = 'created' and created_at > now() - interval '2 minutes' returning id, message`;
+  if (!w) throw bad("Savings transaction not found or expired");
+  try {
+    const sent = await cosignAndSend(signedTx, w.message, u.wallet);
+    await sql`update earn_txs set status = 'sent', signature = ${sent.signature}, last_valid_height = ${sent.lastValidBlockHeight}, updated_at = now() where id = ${w.id}`;
+    await broadcastAndConfirm(sent);
+    await sql`update earn_txs set status = 'confirmed', updated_at = now() where id = ${w.id}`;
+    return { signature: sent.signature };
+  } catch (err) {
+    await sql`update earn_txs set status = case when signature is null then 'failed' else status end, error = ${(err as Error).message}, updated_at = now() where id = ${w.id}`;
     throw bad((err as Error).message);
   }
 }
@@ -231,6 +303,15 @@ export async function reconcile(force = false) {
     const o = await signatureOutcome(w.signature, w.last_valid_height).catch(() => "pending" as const);
     if (o === "confirmed") await sql`update withdrawals set status = 'confirmed', updated_at = now() where id = ${w.id}`;
     else if (o === "failed" || o === "expired") await sql`update withdrawals set status = 'failed', updated_at = now() where id = ${w.id}`;
+  }
+
+  // stuck savings moves
+  const es = await sql<{ id: string; signature: string; last_valid_height: number | null }[]>`
+    select id, signature, last_valid_height from earn_txs where status = 'sent' and updated_at < now() - interval '2 minutes' limit 20`;
+  for (const w of es) {
+    const o = await signatureOutcome(w.signature, w.last_valid_height).catch(() => "pending" as const);
+    if (o === "confirmed") await sql`update earn_txs set status = 'confirmed', updated_at = now() where id = ${w.id}`;
+    else if (o === "failed" || o === "expired") await sql`update earn_txs set status = 'failed', updated_at = now() where id = ${w.id}`;
   }
 
   await processPayouts();

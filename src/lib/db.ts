@@ -108,6 +108,23 @@ create table if not exists withdrawals (
 );
 create index if not exists withdrawals_user_idx on withdrawals (user_id, created_at desc);
 
+alter table users add column if not exists earn_on boolean not null default false;
+
+create table if not exists earn_txs (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references users(id),
+  kind text not null,
+  amount bigint not null,
+  message text not null,
+  status text not null default 'created',
+  signature text,
+  last_valid_height bigint,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists earn_txs_user_idx on earn_txs (user_id, created_at desc);
+
 create table if not exists hands (
   id bigserial primary key,
   table_id text not null,
@@ -171,5 +188,6 @@ export type UserRow = {
   daily_streak: number;
   last_daily: string | null;
   badges: string[];
+  earn_on: boolean;
   created_at: string;
 };
