@@ -24,6 +24,21 @@ async function bigHolder(mint: PublicKey) {
   throw new Error("no suitable holder found");
 }
 
+/** An on-curve wallet with >= minUi USDC, taken from the reserve's recent activity. */
+async function recentUsdcHolder(reserve: PublicKey, minUi = 5) {
+  const conn = connection();
+  const sigs = await conn.getSignaturesForAddress(reserve, { limit: 25 }, "confirmed");
+  for (const sig of sigs.filter((x) => !x.err).slice(0, 12)) {
+    const tx = await conn.getParsedTransaction(sig.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }).catch(() => null);
+    for (const b of tx?.meta?.postTokenBalances ?? []) {
+      if (b.mint !== USDC_MINT || !b.owner || (b.uiTokenAmount.uiAmount ?? 0) < minUi) continue;
+      const pk = new PublicKey(b.owner);
+      if (PublicKey.isOnCurve(pk.toBytes())) return pk;
+    }
+  }
+  throw new Error("no recent USDC holder found");
+}
+
 async function simulate(b64: string) {
   const tx = Transaction.from(Buffer.from(b64, "base64"));
   const v = new VersionedTransaction(tx.compileMessage());
@@ -63,6 +78,16 @@ export const GET = handle(async (req: Request) => {
       const t = await buildUserTx(await depositIxs(h.owner, e.address, BigInt(1_000_000)), 300_000);
       out.deposit = { owner: h.owner.toBase58(), ...(await simulate(t.transaction)) };
     } catch (err) { out.deposit = { error: (err as Error).message }; }
+    if (part === "roundtrip") try {
+      // deposit 1 USDC and redeem ~99% of the kUSDC it mints, in one simulated transaction
+      const h = owner ? new PublicKey(owner) : await recentUsdcHolder(r.address);
+      const { usdcToCtokens } = await import("@/lib/earn");
+      const minted = usdcToCtokens(r, BigInt(1_000_000)) - BigInt(2);
+      const back = (minted * BigInt(99)) / BigInt(100);
+      const ixs = [...(await depositIxs(h, e.address, BigInt(1_000_000))), ...(await redeemIxs(h, e.address, back))];
+      const t = await buildUserTx(ixs, 400_000);
+      out.roundtrip = { owner: h.toBase58(), minted: minted.toString(), redeem: back.toString(), ...(await simulate(t.transaction)) };
+    } catch (err) { out.roundtrip = { error: (err as Error).message }; }
     if (part === "redeem") try {
       const h = owner ? { owner: new PublicKey(owner) } : await bigHolder(r.collateralMint);
       const t = await buildUserTx(await redeemIxs(h.owner, e.address, BigInt(1_000_000)), 300_000);
