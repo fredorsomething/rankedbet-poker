@@ -4,16 +4,23 @@ import { useEffect, useState } from "react";
 import { EXPLORER_ADDR, fmtUsd } from "@/lib/config";
 import { AVATARS, BADGES, RANKS, levelProgress, rankFor } from "@/lib/progression";
 import { useApp } from "./Providers";
-import { LevelShield, RankTag, shortAddr } from "./ui";
+import PlayerHistory from "./PlayerHistory";
+import { TipModal, useSocial } from "./Social";
+import { LevelShield, RankTag, Toast, shortAddr } from "./ui";
 
 type U = {
   username: string; avatar: string; xp: number; badges: string[]; handsPlayed: number; handsWon: number; netProfit: number;
   biggestPot: number; totalWagered: number; dailyStreak: number; joined: string; wallet: string | null; owner: boolean; xpRank: number;
+  rep: number; tipsReceived: number; tipsSent: number;
 };
 
 export default function Profile({ username }: { username: string }) {
-  const { me, api, setMe } = useApp();
+  const { me, api, setMe, login } = useApp();
+  const { rep } = useSocial();
   const [u, setU] = useState<U | null>(null);
+  const [tipOpen, setTipOpen] = useState(false);
+  const [repBusy, setRepBusy] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState(false);
 
@@ -32,6 +39,20 @@ export default function Profile({ username }: { username: string }) {
   const rank = rankFor(p.level, u.owner);
   const isMe = me?.username === u.username;
   const winRate = u.handsPlayed ? ((u.handsWon / u.handsPlayed) * 100).toFixed(1) : "0.0";
+
+  async function giveRep() {
+    if (!me) return login();
+    setRepBusy(true);
+    try {
+      const r = await rep(u!.username);
+      setU((x) => (x ? { ...x, rep: r.rep } : x));
+      setToast({ msg: `+1 rep to ${r.to} ⭐`, kind: "ok" });
+    } catch (e) {
+      setToast({ msg: (e as Error).message, kind: "error" });
+    } finally {
+      setRepBusy(false);
+    }
+  }
 
   return (
     <div className="p-4 sm:p-6 max-w-[1000px] mx-auto space-y-5">
@@ -78,6 +99,20 @@ export default function Profile({ username }: { username: string }) {
               </div>
             </div>
           </div>
+          {!isMe && (
+            <div className="flex sm:flex-col gap-2 shrink-0">
+              <button className="btn btn-gold px-4 py-2 text-sm" onClick={() => (me ? setTipOpen(true) : login())}>
+                💸 Tip
+              </button>
+              <button
+                className="btn btn-violet px-4 py-2 text-sm disabled:opacity-50"
+                disabled={repBusy}
+                onClick={giveRep}
+              >
+                ⭐ +Rep
+              </button>
+            </div>
+          )}
         </div>
         {pick && isMe && (
           <div className="relative grid grid-cols-8 gap-2 mt-4">
@@ -107,7 +142,13 @@ export default function Profile({ username }: { username: string }) {
         <Stat label="Total wagered" value={fmtUsd(u.totalWagered)} />
         <Stat label="Daily streak" value={`🔥 ${u.dailyStreak}`} />
         <Stat label="Total XP" value={u.xp.toLocaleString()} />
+        <Stat label="Rep" value={`⭐ ${u.rep.toLocaleString()}`} color="text-[#c4b5fd]" />
+        <Stat label="Tips received" value={fmtUsd(u.tipsReceived)} color="text-gold" />
+        <Stat label="Tips sent" value={fmtUsd(u.tipsSent)} />
+        <Stat label="Avg bet / hand" value={fmtUsd(u.handsPlayed ? u.totalWagered / u.handsPlayed : 0)} />
       </div>
+
+      <PlayerHistory username={u.username} />
 
       <div className="panel p-5">
         <div className="font-display text-xl mb-3">Badges</div>
@@ -142,6 +183,15 @@ export default function Profile({ username }: { username: string }) {
           ))}
         </div>
       </div>
+      <TipModal
+        to={tipOpen ? u.username : null}
+        onClose={() => setTipOpen(false)}
+        onDone={(msg, kind) => {
+          setToast({ msg, kind });
+          if (kind === "ok") fetch(`/api/users/${encodeURIComponent(u.username)}`).then((r) => r.json()).then((j) => j.user && setU(j.user));
+        }}
+      />
+      <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
     </div>
   );
 }

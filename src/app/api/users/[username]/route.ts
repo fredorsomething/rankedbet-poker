@@ -24,6 +24,9 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/users/[u
       wallet: u.wallet,
       owner: isOwner(u.username),
       xpRank: rank,
+      rep: u.rep,
+      tipsReceived: u.tips_received,
+      tipsSent: u.tips_sent,
     },
   });
 });

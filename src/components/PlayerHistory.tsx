@@ -1,0 +1,204 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { fmtUsd } from "@/lib/config";
+import PnlChart, { type PnlPoint } from "./PnlChart";
+
+type HandRow = {
+  id: number;
+  table: string;
+  tableName: string;
+  handNo: number;
+  seedHash: string;
+  board: string[];
+  pot: number;
+  players: number;
+  net: number;
+  won: boolean;
+  handName: string | null;
+  at: string;
+};
+type Data = {
+  stats: { hands: number; avgPot: number; bestWin: number; worstLoss: number; net: number };
+  series: PnlPoint[];
+  hands: HandRow[];
+};
+
+const RANGES = [
+  { key: "100", label: "Last 100", n: 100 },
+  { key: "500", label: "Last 500", n: 500 },
+  { key: "all", label: "All", n: Infinity },
+] as const;
+
+const SUIT: Record<string, { sym: string; red: boolean }> = {
+  s: { sym: "♠", red: false },
+  c: { sym: "♣", red: false },
+  h: { sym: "♥", red: true },
+  d: { sym: "♦", red: true },
+};
+
+/** P&L chart, extra stats and recent hand history for a player profile. */
+export default function PlayerHistory({ username }: { username: string }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/users/${encodeURIComponent(username)}/hands`)
+      .then(async (r) => {
+        const j = await r.json();
+        if (!live) return;
+        if (!r.ok) setErr(j.error ?? "Could not load hands");
+        else setData(j);
+      })
+      .catch(() => live && setErr("Could not load hands"));
+    return () => {
+      live = false;
+    };
+  }, [username]);
+
+  if (err) return <div className="panel p-5 text-muted text-sm">{err}</div>;
+  if (!data) return <div className="panel p-5 text-muted text-sm">Loading hand history…</div>;
+
+  const n = RANGES.find((r) => r.key === range)!.n;
+  const pts = data.series.slice(-n);
+  const windowNet = pts.length ? pts[pts.length - 1].cum - (pts[0].cum - pts[0].net) : 0;
+  const capped = data.stats.hands > data.series.length;
+
+  return (
+    <>
+      <div className="panel p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+          <div>
+            <div className="font-display text-xl">Profit &amp; loss</div>
+            <div className="text-xs text-muted">
+              Running total of hand results
+              {pts.length > 0 && (
+                <>
+                  {" "}· {range === "all" ? "shown" : RANGES.find((r) => r.key === range)!.label.toLowerCase()}:{" "}
+                  <span className={windowNet >= 0 ? "text-win" : "text-lose"}>{fmtUsd(windowNet, { sign: true })}</span>
+                </>
+              )}
+              {capped && range === "all" && ` · latest ${data.series.length.toLocaleString()} hands`}
+            </div>
+          </div>
+          <div className="flex gap-1 rounded-xl bg-panel2 border border-line p-1">
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                onClick={() => setRange(r.key)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold ${range === r.key ? "bg-gold text-[#2a1a00]" : "text-muted hover:text-white"}`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <PnlChart points={pts} />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
+          <Mini label="Avg pot" value={fmtUsd(data.stats.avgPot)} />
+          <Mini label="Best hand" value={fmtUsd(data.stats.bestWin, { sign: true })} color="text-win" />
+          <Mini label="Worst hand" value={fmtUsd(data.stats.worstLoss, { sign: true })} color="text-lose" />
+          <Mini label="Hand P&L" value={fmtUsd(data.stats.net, { sign: true })} color={data.stats.net >= 0 ? "text-win" : "text-lose"} />
+        </div>
+      </div>
+
+      <div className="panel p-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-3 mb-2">
+          <div className="font-display text-xl">Recent hands</div>
+          <div className="text-xs text-muted">Every shuffle can be checked on the fairness page</div>
+        </div>
+        {data.hands.length === 0 ? (
+          <div className="text-sm text-muted py-6 text-center">No hands played yet.</div>
+        ) : (
+          <div className="overflow-x-auto no-scrollbar -mx-2">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted uppercase">
+                  <th className="font-semibold px-2 py-2 hidden sm:table-cell">When</th>
+                  <th className="font-semibold px-2 py-2">Table</th>
+                  <th className="font-semibold px-2 py-2 hidden md:table-cell">Board</th>
+                  <th className="font-semibold px-2 py-2 text-right hidden sm:table-cell">Pot</th>
+                  <th className="font-semibold px-2 py-2 text-right">Result</th>
+                  <th className="font-semibold px-2 py-2 text-right">Shuffle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.hands.map((h) => (
+                  <tr key={h.id} className="border-t border-line/70">
+                    <td className="px-2 py-2.5 text-muted whitespace-nowrap hidden sm:table-cell">{ago(h.at)}</td>
+                    <td className="px-2 py-2.5 whitespace-nowrap">
+                      <Link href={`/table/${h.table}`} className="hover:text-gold">
+                        {h.tableName}
+                      </Link>
+                      <span className="text-muted text-xs ml-1.5">
+                        #{h.handNo} · {h.players}p
+                      </span>
+                      <div className="text-xs text-muted sm:hidden">
+                        {ago(h.at)} · pot {fmtUsd(h.pot)}
+                      </div>
+                    </td>
+                    <td className="px-2 py-2.5 hidden md:table-cell">
+                      {h.board.length ? (
+                        <div className="flex gap-1">
+                          {h.board.map((c) => (
+                            <MiniCard key={c} card={c} />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted">Preflop</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">{fmtUsd(h.pot)}</td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                      <div className={`font-semibold ${h.net > 0 ? "text-win" : h.net < 0 ? "text-lose" : "text-muted"}`}>
+                        {h.won ? "Won " : h.net < 0 ? "Lost " : ""}
+                        {fmtUsd(h.net, { sign: true })}
+                      </div>
+                      {h.handName && <div className="text-xs text-muted">{h.handName}</div>}
+                    </td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                      <Link href={`/fairness?table=${h.table}`} className="text-xs text-muted hover:text-gold" title={`Commitment ${h.seedHash}`}>
+                        Verify ↗
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function MiniCard({ card }: { card: string }) {
+  const s = SUIT[card[1]] ?? { sym: card[1], red: false };
+  return (
+    <span className={`inline-flex items-center justify-center w-7 h-8 rounded-md bg-white text-xs font-display leading-none ${s.red ? "text-red-600" : "text-gray-900"}`}>
+      {card[0] === "T" ? "10" : card[0]}
+      {s.sym}
+    </span>
+  );
+}
+
+function Mini({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
+  return (
+    <div className="rounded-xl bg-panel2 border border-line px-3 py-2">
+      <div className={`font-display text-lg ${color}`}>{value}</div>
+      <div className="text-[11px] text-muted font-semibold uppercase">{label}</div>
+    </div>
+  );
+}
+
+function ago(iso: string) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString();
+}

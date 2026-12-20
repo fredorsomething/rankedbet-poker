@@ -305,6 +305,10 @@ export async function reconcile(force = false) {
     else if (o === "failed" || o === "expired") await sql`update withdrawals set status = 'failed', updated_at = now() where id = ${w.id}`;
   }
 
+  // tips whose confirmation the request didn't see
+  const { reconcileTips } = await import("./social");
+  await reconcileTips().catch((e) => console.error("reconcile tips", e));
+
   // stuck savings moves
   const es = await sql<{ id: string; signature: string; last_valid_height: number | null }[]>`
     select id, signature, last_valid_height from earn_txs where status = 'sent' and updated_at < now() - interval '2 minutes' limit 20`;

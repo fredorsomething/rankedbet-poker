@@ -125,6 +125,37 @@ create table if not exists earn_txs (
 );
 create index if not exists earn_txs_user_idx on earn_txs (user_id, created_at desc);
 
+alter table users add column if not exists rep int not null default 0;
+alter table users add column if not exists tips_sent bigint not null default 0;
+alter table users add column if not exists tips_received bigint not null default 0;
+alter table chat add column if not exists kind text not null default 'user';
+alter table chat add column if not exists meta jsonb;
+
+create table if not exists tips (
+  id uuid primary key default gen_random_uuid(),
+  from_id text not null references users(id),
+  to_id text not null references users(id),
+  to_wallet text not null,
+  amount bigint not null,
+  message text not null,
+  status text not null default 'created',
+  signature text,
+  last_valid_height bigint,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists tips_from_idx on tips (from_id, created_at desc);
+create index if not exists tips_to_idx on tips (to_id, created_at desc);
+
+create table if not exists reps (
+  id bigserial primary key,
+  from_id text not null references users(id),
+  to_id text not null references users(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists reps_from_idx on reps (from_id, created_at desc);
+
 create table if not exists hands (
   id bigserial primary key,
   table_id text not null,
@@ -137,6 +168,7 @@ create table if not exists hands (
   created_at timestamptz not null default now()
 );
 create index if not exists hands_table_idx on hands (table_id, id desc);
+create index if not exists hands_players_idx on hands using gin (players jsonb_path_ops);
 
 create table if not exists chat (
   id bigserial primary key,
@@ -189,5 +221,8 @@ export type UserRow = {
   last_daily: string | null;
   badges: string[];
   earn_on: boolean;
+  rep: number;
+  tips_sent: number;
+  tips_received: number;
   created_at: string;
 };

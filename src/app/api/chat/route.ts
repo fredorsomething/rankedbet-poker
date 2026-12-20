@@ -3,7 +3,7 @@ import { authUserId, isOwner, requireProfile, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { levelFromXp } from "@/lib/progression";
 
-type Row = { id: number; body: string; created_at: string; username: string; avatar: string; xp: number; badges: string[] };
+type Row = { id: number; body: string; created_at: string; username: string; avatar: string; xp: number; badges: string[]; kind: string; meta: Record<string, unknown> | null };
 
 const shape = (r: Row) => ({
   id: Number(r.id),
@@ -14,6 +14,8 @@ const shape = (r: Row) => ({
   level: levelFromXp(r.xp),
   badges: r.badges,
   owner: isOwner(r.username),
+  kind: r.kind,
+  meta: r.meta,
 });
 
 export const GET = handle(async (req: Request) => {
@@ -21,8 +23,8 @@ export const GET = handle(async (req: Request) => {
   const afterId = Number(url.searchParams.get("after") || 0);
   const sql = await db();
   const rows = afterId
-    ? await sql<Row[]>`select c.id, c.body, c.created_at, u.username, u.avatar, u.xp, u.badges from chat c join users u on u.id = c.user_id where c.id > ${afterId} order by c.id asc limit 100`
-    : await sql<Row[]>`select * from (select c.id, c.body, c.created_at, u.username, u.avatar, u.xp, u.badges from chat c join users u on u.id = c.user_id order by c.id desc limit 60) t order by id asc`;
+    ? await sql<Row[]>`select c.id, c.body, c.created_at, c.kind, c.meta, u.username, u.avatar, u.xp, u.badges from chat c join users u on u.id = c.user_id where c.id > ${afterId} order by c.id asc limit 100`
+    : await sql<Row[]>`select * from (select c.id, c.body, c.created_at, c.kind, c.meta, u.username, u.avatar, u.xp, u.badges from chat c join users u on u.id = c.user_id order by c.id desc limit 60) t order by id asc`;
   const uid = await authUserId(req);
   if (uid) await sql`update users set last_seen = now() where id = ${uid} and last_seen < now() - interval '60 seconds'`;
   return ok({ messages: rows.map(shape) });
