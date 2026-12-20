@@ -1,4 +1,5 @@
 import { bad, handle, ok } from "@/lib/api";
+import { authUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { TABLES } from "@/lib/config";
 
@@ -17,22 +18,28 @@ type Row = {
   contributed: number;
   won: number;
   hand_name: string | null;
+  hole: string[] | null;
+  shown: boolean | null;
+  folded: boolean | null;
 };
 
 /** Public hand history for a player: P&L series, recent hands, and aggregate stats. */
-export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/users/[username]/hands">) => {
+export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[username]/hands">) => {
   const { username } = await ctx.params;
   const sql = await db();
   const [u] = await sql<{ id: string }[]>`select id from users where lower(username) = lower(${username})`;
   if (!u) throw bad("Player not found", 404);
   const match = JSON.stringify([{ userId: u.id }]);
+  // Your own cards are always yours to see; other people's only if they were shown at showdown.
+  const self = (await authUserId(req)) === u.id;
 
   const rows = await sql<Row[]>`
     select h.id, h.table_id, h.hand_no, h.seed_hash, h.board, h.pot, h.created_at,
       jsonb_array_length(h.players)::int as players,
       (p->>'contributed')::bigint as contributed,
       (p->>'won')::bigint as won,
-      p->>'handName' as hand_name
+      p->>'handName' as hand_name,
+      p->'hole' as hole, (p->>'shown')::boolean as shown, (p->>'folded')::boolean as folded
     from hands h, jsonb_array_elements(h.players) p
     where h.players @> ${match}::jsonb and p->>'userId' = ${u.id}
     order by h.id desc limit ${MAX_SERIES}`;
@@ -76,6 +83,9 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/users/[u
       net: r.won - r.contributed,
       won: r.won > 0,
       handName: r.hand_name,
+      hole: r.hole && (self || r.shown) ? r.hole : null,
+      shown: !!r.shown,
+      folded: !!r.folded,
       at: r.created_at,
     })),
   });

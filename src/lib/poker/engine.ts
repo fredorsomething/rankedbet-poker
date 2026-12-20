@@ -79,6 +79,10 @@ export type HandSummary = {
     won: number;
     category: number | null;
     handName: string | null;
+    /** hole cards, kept for the player's own history; public only if shown at showdown */
+    hole: string[] | null;
+    shown: boolean;
+    folded: boolean;
   }[];
 };
 
@@ -347,6 +351,9 @@ function completeHand(
           won: won.get(i) ?? 0,
           category: hands.get(i)?.category ?? null,
           handName: hands.get(i)?.name ?? null,
+          hole: x.hole ? [...x.hole] : null,
+          shown: x.shown,
+          folded: x.folded,
         };
       }),
   });

@@ -522,7 +522,9 @@ function BuyInModal({
             <p className="text-muted">
               You need at least <b className="text-white">{fmtUsd(def.minBuyin)}</b> USDC to sit here.
             </p>
-            <DepositLink className="btn btn-green w-full text-lg">Deposit USDC</DepositLink>
+            <DepositLink className="btn btn-green w-full text-lg" onOpen={onClose}>
+              Deposit USDC
+            </DepositLink>
           </>
         )}
       </div>
@@ -531,10 +533,19 @@ function BuyInModal({
 }
 
 /** Opens the Glide deposit modal (any token / card → USDC in the player's wallet). */
-function DepositLink({ className, children }: { className: string; children: React.ReactNode }) {
+function DepositLink({ className, children, onOpen }: { className: string; children: React.ReactNode; onOpen?: () => void }) {
   const deposit = useDeposit();
   return (
-    <button type="button" className={className} disabled={!deposit.ready} onClick={() => deposit.ready && deposit.open()}>
+    <button
+      type="button"
+      className={className}
+      disabled={!deposit.ready}
+      onClick={() => {
+        if (!deposit.ready) return;
+        onOpen?.(); // close our popup so only Glide's window is on screen
+        deposit.open();
+      }}
+    >
       {children}
     </button>
   );

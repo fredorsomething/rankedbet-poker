@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmtUsd } from "@/lib/config";
+import { useApp } from "./Providers";
 import PnlChart, { type PnlPoint } from "./PnlChart";
 
 type HandRow = {
@@ -17,6 +18,9 @@ type HandRow = {
   net: number;
   won: boolean;
   handName: string | null;
+  hole: string[] | null;
+  shown: boolean;
+  folded: boolean;
   at: string;
 };
 type Data = {
@@ -40,24 +44,21 @@ const SUIT: Record<string, { sym: string; red: boolean }> = {
 
 /** P&L chart, extra stats and recent hand history for a player profile. */
 export default function PlayerHistory({ username }: { username: string }) {
+  const { api, me } = useApp();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/users/${encodeURIComponent(username)}/hands`)
-      .then(async (r) => {
-        const j = await r.json();
-        if (!live) return;
-        if (!r.ok) setErr(j.error ?? "Could not load hands");
-        else setData(j);
-      })
-      .catch(() => live && setErr("Could not load hands"));
+    // signed in, so your own profile also gets the hole cards you didn't show
+    api<Data>(`/api/users/${encodeURIComponent(username)}/hands`)
+      .then((j) => live && setData(j))
+      .catch((e) => live && setErr((e as Error).message || "Could not load hands"));
     return () => {
       live = false;
     };
-  }, [username]);
+  }, [username, api, me?.username]);
 
   if (err) return <div className="panel p-5 text-muted text-sm">{err}</div>;
   if (!data) return <div className="panel p-5 text-muted text-sm">Loading hand history…</div>;
@@ -119,6 +120,7 @@ export default function PlayerHistory({ username }: { username: string }) {
                 <tr className="text-left text-xs text-muted uppercase">
                   <th className="font-semibold px-2 py-2 hidden sm:table-cell">When</th>
                   <th className="font-semibold px-2 py-2">Table</th>
+                  <th className="font-semibold px-2 py-2">Hand</th>
                   <th className="font-semibold px-2 py-2 hidden md:table-cell">Board</th>
                   <th className="font-semibold px-2 py-2 text-right hidden sm:table-cell">Pot</th>
                   <th className="font-semibold px-2 py-2 text-right">Result</th>
@@ -139,6 +141,17 @@ export default function PlayerHistory({ username }: { username: string }) {
                       <div className="text-xs text-muted sm:hidden">
                         {ago(h.at)} · pot {fmtUsd(h.pot)}
                       </div>
+                    </td>
+                    <td className="px-2 py-2.5">
+                      {h.hole?.length ? (
+                        <div className="flex gap-1" title={h.shown ? "Shown at showdown" : h.folded ? "Folded, only you can see these" : "Not shown, only you can see these"}>
+                          {h.hole.map((c) => (
+                            <MiniCard key={c} card={c} dim={!h.shown} />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted">{h.folded ? "Folded" : "Hidden"}</span>
+                      )}
                     </td>
                     <td className="px-2 py-2.5 hidden md:table-cell">
                       {h.board.length ? (
@@ -175,10 +188,12 @@ export default function PlayerHistory({ username }: { username: string }) {
   );
 }
 
-function MiniCard({ card }: { card: string }) {
+function MiniCard({ card, dim = false }: { card: string; dim?: boolean }) {
   const s = SUIT[card[1]] ?? { sym: card[1], red: false };
   return (
-    <span className={`inline-flex items-center justify-center w-7 h-8 rounded-md bg-white text-xs font-display leading-none ${s.red ? "text-red-600" : "text-gray-900"}`}>
+    <span
+      className={`inline-flex items-center justify-center w-7 h-8 rounded-md bg-white text-xs font-display leading-none ${s.red ? "text-red-600" : "text-gray-900"} ${dim ? "opacity-60" : ""}`}
+    >
       {card[0] === "T" ? "10" : card[0]}
       {s.sym}
     </span>
