@@ -6,7 +6,7 @@ import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { levelFromXp } from "@/lib/progression";
 import { useApp } from "./Providers";
-import { useWallet } from "./hooks";
+import { spendableOf, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
 
 const NAV = [
@@ -55,7 +55,12 @@ export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
           <>
             <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl pl-3 pr-1 py-1 hover:border-violet/60">
               <span className="text-[#2775ca] text-lg">●</span>
-              <span className="font-display text-lg text-white">{info ? fmtUsd(info.usdc) : "…"}</span>
+              <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
+              {info?.earn?.on && info.earn.value > 0 && (
+                <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-xs font-bold text-win -ml-1">
+                  🌱
+                </span>
+              )}
               <span className="btn btn-green !py-1 !px-3 text-sm">Deposit</span>
             </Link>
             <div className="relative">

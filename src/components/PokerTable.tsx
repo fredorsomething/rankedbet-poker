@@ -6,7 +6,7 @@ import { fmtUsd, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
 import { evaluate } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
-import { useSigner, useWallet } from "./hooks";
+import { useSigner, spendableOf, useWallet } from "./hooks";
 import { Modal, PlayingCard, RankTag, Toast, useNow, usePoll } from "./ui";
 
 type Resp = { view: TableView; serverTime: number };
@@ -252,7 +252,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
                 ) : authenticated ? (
                   <div className="text-muted">
                     Pick an open <b className="text-white">SIT</b> spot to buy in. You have{" "}
-                    <b className="text-white">{info ? fmtUsd(info.usdc) : "…"}</b> USDC in your wallet.{" "}
+                    <b className="text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</b> USDC in your wallet.{" "}
                     <Link href="/wallet" className="text-gold hover:underline">
                       Deposit →
                     </Link>
@@ -307,7 +307,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
       <BuyInModal
         open={buyinSeat !== null}
         def={def}
-        balance={info?.usdc ?? 0}
+        balance={spendableOf(info)}
         busy={busy}
         onClose={() => !busy && setBuyinSeat(null)}
         onConfirm={(amt) => buyinSeat !== null && buyIn(buyinSeat, amt)}

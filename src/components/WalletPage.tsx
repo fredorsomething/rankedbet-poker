@@ -4,7 +4,8 @@ import { useExportWallet, useFundWallet } from "@privy-io/react-auth/solana";
 import { useState } from "react";
 import { EXPLORER, EXPLORER_ADDR, PRIVY_SOLANA_CHAIN, fmtUsd } from "@/lib/config";
 import { useApp } from "./Providers";
-import { useSigner, useWallet } from "./hooks";
+import { spendableOf, useSigner, useWallet } from "./hooks";
+import EarnCard from "./EarnCard";
 import { Toast, shortAddr } from "./ui";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -22,6 +23,8 @@ const STATUS_COLOR: Record<string, string> = {
 export default function WalletPage() {
   const { me, authenticated, login, api } = useApp();
   const { info, refresh } = useWallet();
+  const total = spendableOf(info);
+  const saved = info?.earn?.value ?? 0;
   const { fundWallet } = useFundWallet();
   const { exportWallet } = useExportWallet();
   const sign = useSigner();
@@ -78,8 +81,16 @@ export default function WalletPage() {
           <div className="absolute inset-0 bg-gradient-to-br from-[#2775ca]/20 to-transparent pointer-events-none" />
           <div className="relative">
             <div className="text-muted text-sm font-semibold">WALLET BALANCE</div>
-            <div className="font-display text-5xl mt-1">{info ? fmtUsd(info.usdc) : "…"}</div>
-            <div className="text-muted text-sm mt-1">USDC on Solana · held in your own embedded wallet</div>
+            <div className="font-display text-5xl mt-1">{info ? fmtUsd(total) : "…"}</div>
+            <div className="text-muted text-sm mt-1">
+              USDC on Solana · held in your own embedded wallet
+              {saved > 0 && info && (
+                <>
+                  {" "}
+                  · <span className="text-white">{fmtUsd(info.usdc)}</span> idle + <span className="text-win">{fmtUsd(saved)}</span> earning
+                </>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2 mt-5">
               <button
                 className="btn btn-green text-lg"
@@ -125,6 +136,8 @@ export default function WalletPage() {
         </div>
       </div>
 
+      <EarnCard onToast={setToast} />
+
       <div className="grid md:grid-cols-2 gap-4">
         <div className="panel p-5">
           <div className="font-display text-xl mb-1">Deposit</div>
@@ -147,7 +160,7 @@ export default function WalletPage() {
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted">$</span>
               <input className="input !pl-6" placeholder="0.00" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
-            <button type="button" className="chip-btn" onClick={() => info && setAmount((info.usdc / 1e6).toFixed(2))}>
+            <button type="button" className="chip-btn" onClick={() => info && setAmount((Math.floor(total / 1e4) / 100).toFixed(2))}>
               MAX
             </button>
           </div>
@@ -164,6 +177,15 @@ export default function WalletPage() {
             ...(info?.deposits ?? []).map((d) => ({ k: `d${d.id}`, label: `Buy-in · ${d.table_id}`, amount: -d.amount, status: d.status, sig: d.signature, at: d.created_at })),
             ...(info?.payouts ?? []).map((p) => ({ k: `p${p.id}`, label: `Cash-out (${p.reason})`, amount: p.amount, status: p.status, sig: p.signature, at: p.created_at })),
             ...(info?.withdrawals ?? []).map((w) => ({ k: `w${w.id}`, label: `Withdraw → ${shortAddr(w.destination)}`, amount: -w.amount, status: w.status, sig: w.signature, at: w.created_at })),
+            ...(info?.earnTxs ?? []).map((t) => ({
+              k: `e${t.id}`,
+              label: t.kind === "deposit" ? "🌱 Moved into savings" : "🌱 Moved out of savings",
+              amount: 0,
+              shown: t.amount,
+              status: t.status,
+              sig: t.signature,
+              at: t.created_at,
+            })),
           ]
             .sort((a, b) => +new Date(b.at) - +new Date(a.at))
             .map((r) => (
@@ -180,10 +202,14 @@ export default function WalletPage() {
                 ) : (
                   <span className="w-16" />
                 )}
-                <div className={`font-display w-24 text-right ${r.amount >= 0 ? "text-win" : "text-white"}`}>{fmtUsd(r.amount, { sign: true })}</div>
+                {"shown" in r ? (
+                  <div className="font-display w-24 text-right text-muted">{fmtUsd(r.shown as number)}</div>
+                ) : (
+                  <div className={`font-display w-24 text-right ${r.amount >= 0 ? "text-win" : "text-white"}`}>{fmtUsd(r.amount, { sign: true })}</div>
+                )}
               </div>
             ))}
-          {info && !info.deposits.length && !info.payouts.length && !info.withdrawals.length && <div className="text-muted py-4">No activity yet.</div>}
+          {info && !info.deposits.length && !info.payouts.length && !info.withdrawals.length && !info.earnTxs?.length && <div className="text-muted py-4">No activity yet.</div>}
         </div>
       </div>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />

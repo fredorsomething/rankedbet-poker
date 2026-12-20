@@ -8,26 +8,18 @@ import { depositIxs, earnPosition, loadReserve, redeemIxs, reserveBlocked, suppl
 import { USDC_MINT } from "@/lib/config";
 
 /** A wallet (on-curve owner of the ATA) that holds a lot of `mint`, for read-only simulations. */
-async function bigHolder(mint: PublicKey, skip = 0) {
+async function bigHolder(mint: PublicKey) {
   const conn = connection();
-  let top: Awaited<ReturnType<typeof conn.getTokenLargestAccounts>> | null = null;
-  for (let i = 0; i < 6 && !top; i++) {
-    top = await conn.getTokenLargestAccounts(mint, "confirmed").catch(async () => {
-      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-      return null;
-    });
-  }
-  if (!top) throw new Error("RPC rate-limited getTokenLargestAccounts");
-  let seen = 0;
-  for (const t of top.value.slice(0, 20)) {
-    const info = await conn.getParsedAccountInfo(t.address, "confirmed");
-    const owner = (info.value?.data as { parsed?: { info?: { owner?: string } } })?.parsed?.info?.owner;
+  const top = await conn.getTokenLargestAccounts(mint, "confirmed");
+  const accs = top.value.slice(0, 20);
+  const infos = await conn.getMultipleParsedAccounts(accs.map((t) => t.address), { commitment: "confirmed" });
+  for (let i = 0; i < accs.length; i++) {
+    const owner = (infos.value[i]?.data as { parsed?: { info?: { owner?: string } } })?.parsed?.info?.owner;
     if (!owner) continue;
     const pk = new PublicKey(owner);
     if (!PublicKey.isOnCurve(pk.toBytes())) continue;
-    if (!getAssociatedTokenAddressSync(mint, pk, false).equals(t.address)) continue;
-    if (seen++ < skip) continue;
-    return { owner: pk, amount: Number(t.amount) };
+    if (!getAssociatedTokenAddressSync(mint, pk, false).equals(accs[i].address)) continue;
+    return { owner: pk, amount: Number(accs[i].amount) };
   }
   throw new Error("no suitable holder found");
 }
@@ -64,13 +56,15 @@ export const GET = handle(async (req: Request) => {
         oracles: Object.fromEntries(Object.entries(r.oracles).map(([k, v]) => [k, v?.toBase58() ?? null])),
       },
     };
-    try {
-      const h = await bigHolder(new PublicKey(USDC_MINT));
+    const part = new URL(req.url).searchParams.get("part");
+    const owner = new URL(req.url).searchParams.get("owner");
+    if (part === "deposit") try {
+      const h = owner ? { owner: new PublicKey(owner) } : await bigHolder(new PublicKey(USDC_MINT));
       const t = await buildUserTx(await depositIxs(h.owner, e.address, BigInt(1_000_000)), 300_000);
       out.deposit = { owner: h.owner.toBase58(), ...(await simulate(t.transaction)) };
     } catch (err) { out.deposit = { error: (err as Error).message }; }
-    try {
-      const h = await bigHolder(r.collateralMint);
+    if (part === "redeem") try {
+      const h = owner ? { owner: new PublicKey(owner) } : await bigHolder(r.collateralMint);
       const t = await buildUserTx(await redeemIxs(h.owner, e.address, BigInt(1_000_000)), 300_000);
       out.redeem = { owner: h.owner.toBase58(), ...(await simulate(t.transaction)) };
       // buy-in that needs savings: wallet USDC + 1 USDC
