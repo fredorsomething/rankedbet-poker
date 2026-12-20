@@ -1,0 +1,642 @@
+/**
+ * No-limit Texas Hold'em engine. Pure state machine: every function mutates the
+ * given state and records side effects (payouts, finished hands) in `fx`.
+ * Amounts are integer micro-USDC (1_000_000 = $1).
+ */
+import { evaluate } from "./evaluator";
+import { sha256Hex, shuffleFromSeed } from "./cards";
+
+export type SitoutReason = "timeout" | "disconnect" | "manual" | "broke";
+
+export type Seat = {
+  userId: string;
+  username: string;
+  avatar: string;
+  level: number;
+  wallet: string;
+  status: "reserved" | "active" | "sitout";
+  reservedUntil: number | null;
+  leaving: boolean;
+  stack: number;
+  inHand: boolean;
+  folded: boolean;
+  allIn: boolean;
+  acted: boolean;
+  bet: number;
+  contributed: number;
+  hole: string[] | null;
+  shown: boolean;
+  lastAction: string | null;
+  timeouts: number;
+  lastSeen: number;
+  sitoutSince: number | null;
+  sitoutReason: SitoutReason | null;
+};
+
+export type Phase = "waiting" | "preflop" | "flop" | "turn" | "river" | "complete";
+
+export type Winner = { seat: number; userId: string; username: string; amount: number; hand: string | null };
+
+export type TableState = {
+  seats: (Seat | null)[];
+  handNo: number;
+  phase: Phase;
+  button: number;
+  sbSeat: number;
+  bbSeat: number;
+  board: string[];
+  deck: string[];
+  toAct: number | null;
+  currentBet: number;
+  minRaise: number;
+  deadline: number | null;
+  seed: string | null;
+  seedHash: string | null;
+  winners: Winner[];
+  lastHand: { handNo: number; seed: string; seedHash: string; board: string[]; winners: Winner[] } | null;
+  log: string[];
+};
+
+export type TableConfig = {
+  sb: number;
+  bb: number;
+  maxSeats: number;
+  minBuyin: number;
+  maxBuyin: number;
+  actionMs: number;
+};
+
+export type HandSummary = {
+  handNo: number;
+  seed: string;
+  seedHash: string;
+  board: string[];
+  pot: number;
+  showdown: boolean;
+  players: {
+    userId: string;
+    contributed: number;
+    won: number;
+    category: number | null;
+    handName: string | null;
+  }[];
+};
+
+export type Effects = {
+  payouts: { userId: string; wallet: string; amount: number; reason: string }[];
+  hands: HandSummary[];
+};
+
+export const newEffects = (): Effects => ({ payouts: [], hands: [] });
+
+export const DISCONNECT_MS = 45_000;
+export const SITOUT_KICK_MS = 5 * 60_000;
+export const SHOWDOWN_MS = 6_000;
+export const UNCONTESTED_MS = 3_000;
+
+export function emptyState(maxSeats: number): TableState {
+  return {
+    seats: Array.from({ length: maxSeats }, () => null),
+    handNo: 0,
+    phase: "waiting",
+    button: -1,
+    sbSeat: -1,
+    bbSeat: -1,
+    board: [],
+    deck: [],
+    toAct: null,
+    currentBet: 0,
+    minRaise: 0,
+    deadline: null,
+    seed: null,
+    seedHash: null,
+    winners: [],
+    lastHand: null,
+    log: [],
+  };
+}
+
+export function newSeat(p: {
+  userId: string;
+  username: string;
+  avatar: string;
+  level: number;
+  wallet: string;
+  now: number;
+  reservedUntil: number;
+}): Seat {
+  return {
+    userId: p.userId,
+    username: p.username,
+    avatar: p.avatar,
+    level: p.level,
+    wallet: p.wallet,
+    status: "reserved",
+    reservedUntil: p.reservedUntil,
+    leaving: false,
+    stack: 0,
+    inHand: false,
+    folded: false,
+    allIn: false,
+    acted: false,
+    bet: 0,
+    contributed: 0,
+    hole: null,
+    shown: false,
+    lastAction: null,
+    timeouts: 0,
+    lastSeen: p.now,
+    sitoutSince: null,
+    sitoutReason: null,
+  };
+}
+
+const isBetting = (p: Phase) => p === "preflop" || p === "flop" || p === "turn" || p === "river";
+
+function log(s: TableState, msg: string) {
+  s.log.push(msg);
+  if (s.log.length > 30) s.log.splice(0, s.log.length - 30);
+}
+
+function nextIdx(s: TableState, from: number, pred: (seat: Seat, i: number) => boolean): number {
+  const n = s.seats.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (((from + k) % n) + n) % n;
+    const seat = s.seats[i];
+    if (seat && pred(seat, i)) return i;
+  }
+  return -1;
+}
+
+const fmt = (micro: number) => `$${(micro / 1e6).toFixed(2)}`;
+
+/** Remove a player from their seat, paying out whatever chips they have left. */
+function removeSeat(s: TableState, i: number, fx: Effects, reason: string) {
+  const seat = s.seats[i];
+  if (!seat) return;
+  if (seat.status !== "reserved" && seat.stack > 0) {
+    fx.payouts.push({ userId: seat.userId, wallet: seat.wallet, amount: seat.stack, reason });
+  }
+  if (seat.status !== "reserved") log(s, `${seat.username} left the table`);
+  s.seats[i] = null;
+}
+
+function eligibleForHand(seat: Seat, cfg: TableConfig) {
+  return seat.status === "active" && !seat.leaving && seat.stack >= cfg.bb;
+}
+
+export function startHand(s: TableState, cfg: TableConfig, now: number, seed: string, fx: Effects): boolean {
+  const players = s.seats.map((x, i) => (x && eligibleForHand(x, cfg) ? i : -1)).filter((i) => i >= 0);
+  if (players.length < 2) return false;
+
+  s.handNo += 1;
+  s.phase = "preflop";
+  s.board = [];
+  s.winners = [];
+  s.seed = seed;
+  s.seedHash = sha256Hex(seed);
+  s.deck = shuffleFromSeed(seed);
+  for (const seat of s.seats) {
+    if (!seat) continue;
+    seat.inHand = false;
+    seat.folded = false;
+    seat.allIn = false;
+    seat.acted = false;
+    seat.bet = 0;
+    seat.contributed = 0;
+    seat.hole = null;
+    seat.shown = false;
+    seat.lastAction = null;
+  }
+  for (const i of players) s.seats[i]!.inHand = true;
+
+  const inHand = (seat: Seat) => seat.inHand;
+  s.button = nextIdx(s, s.button, inHand);
+  if (players.length === 2) {
+    s.sbSeat = s.button;
+    s.bbSeat = nextIdx(s, s.button, inHand);
+  } else {
+    s.sbSeat = nextIdx(s, s.button, inHand);
+    s.bbSeat = nextIdx(s, s.sbSeat, inHand);
+  }
+  // deal two cards each, starting left of the button
+  let i = s.button;
+  for (let round = 0; round < 2; round++) {
+    for (let k = 0; k < players.length; k++) {
+      i = nextIdx(s, i, inHand);
+      const seat = s.seats[i]!;
+      seat.hole = seat.hole || [];
+      seat.hole.push(s.deck.shift()!);
+    }
+  }
+  post(s, s.sbSeat, cfg.sb);
+  post(s, s.bbSeat, cfg.bb);
+  s.seats[s.sbSeat]!.lastAction = "SB";
+  s.seats[s.bbSeat]!.lastAction = "BB";
+  s.currentBet = cfg.bb;
+  s.minRaise = cfg.bb;
+  log(s, `Hand #${s.handNo} started`);
+  progress(s, cfg, now, s.bbSeat, fx);
+  return true;
+}
+
+function post(s: TableState, i: number, amount: number) {
+  const seat = s.seats[i]!;
+  const a = Math.min(amount, seat.stack);
+  seat.stack -= a;
+  seat.bet += a;
+  seat.contributed += a;
+  if (seat.stack === 0) seat.allIn = true;
+}
+
+/** Decide who acts next, or advance streets / finish the hand. */
+function progress(s: TableState, cfg: TableConfig, now: number, from: number, fx: Effects) {
+  for (;;) {
+    const live = s.seats.filter((x): x is Seat => !!x && x.inHand && !x.folded);
+    if (live.length === 1) {
+      finishUncontested(s, cfg, now, fx);
+      return;
+    }
+    const canAct = s.seats
+      .map((x, i) => ({ x, i }))
+      .filter(({ x }) => x && x.inHand && !x.folded && !x.allIn) as { x: Seat; i: number }[];
+    const pending = canAct.filter(({ x }) => !x.acted || x.bet < s.currentBet);
+    const streetOver =
+      pending.length === 0 || (canAct.length === 1 && canAct[0].x.bet >= s.currentBet && live.length > 1);
+    if (!streetOver) {
+      const nxt = nextIdx(s, from, (x) => x.inHand && !x.folded && !x.allIn && (!x.acted || x.bet < s.currentBet));
+      s.toAct = nxt;
+      s.deadline = now + (s.seats[nxt]!.status === "sitout" ? 3_000 : cfg.actionMs);
+      return;
+    }
+    // street over: reset bets
+    for (const x of s.seats) if (x) x.bet = 0;
+    s.currentBet = 0;
+    s.minRaise = cfg.bb;
+    if (s.phase === "river" || canAct.length <= 1) {
+      while (s.board.length < 5) s.board.push(s.deck.shift()!);
+      showdown(s, cfg, now, fx);
+      return;
+    }
+    if (s.phase === "preflop") {
+      s.board.push(s.deck.shift()!, s.deck.shift()!, s.deck.shift()!);
+      s.phase = "flop";
+    } else if (s.phase === "flop") {
+      s.board.push(s.deck.shift()!);
+      s.phase = "turn";
+    } else {
+      s.board.push(s.deck.shift()!);
+      s.phase = "river";
+    }
+    for (const x of s.seats) if (x && x.inHand && !x.folded) {
+      x.acted = false;
+      if (!x.allIn) x.lastAction = null;
+    }
+    from = s.button;
+  }
+}
+
+function returnUncalled(s: TableState) {
+  const contribs = s.seats
+    .map((x, i) => ({ x, i }))
+    .filter(({ x }) => x && x.contributed > 0) as { x: Seat; i: number }[];
+  if (contribs.length === 0) return;
+  contribs.sort((a, b) => b.x.contributed - a.x.contributed);
+  const top = contribs[0];
+  const second = contribs[1]?.x.contributed ?? 0;
+  const excess = top.x.contributed - second;
+  if (excess > 0 && top.x.inHand && !top.x.folded) {
+    top.x.contributed -= excess;
+    top.x.stack += excess;
+    if (top.x.stack > 0) top.x.allIn = false;
+  }
+}
+
+function completeHand(
+  s: TableState,
+  cfg: TableConfig,
+  now: number,
+  fx: Effects,
+  won: Map<number, number>,
+  hands: Map<number, { category: number; name: string }>,
+  showdownHappened: boolean,
+) {
+  const pot = s.seats.reduce((a, x) => a + (x && x.inHand ? x.contributed : 0), 0);
+  const winners: Winner[] = [];
+  for (const [i, amt] of won) {
+    const seat = s.seats[i]!;
+    seat.stack += amt;
+    winners.push({ seat: i, userId: seat.userId, username: seat.username, amount: amt, hand: hands.get(i)?.name ?? null });
+    log(s, `${seat.username} wins ${fmt(amt)}${hands.get(i) ? ` with ${hands.get(i)!.name}` : ""}`);
+  }
+  s.winners = winners;
+  fx.hands.push({
+    handNo: s.handNo,
+    seed: s.seed!,
+    seedHash: s.seedHash!,
+    board: [...s.board],
+    pot,
+    showdown: showdownHappened,
+    players: s.seats
+      .filter((x): x is Seat => !!x && x.inHand)
+      .map((x) => {
+        const i = s.seats.indexOf(x);
+        return {
+          userId: x.userId,
+          contributed: x.contributed,
+          won: won.get(i) ?? 0,
+          category: hands.get(i)?.category ?? null,
+          handName: hands.get(i)?.name ?? null,
+        };
+      }),
+  });
+  s.lastHand = { handNo: s.handNo, seed: s.seed!, seedHash: s.seedHash!, board: [...s.board], winners };
+  s.phase = "complete";
+  s.toAct = null;
+  s.deck = [];
+  s.deadline = now + (showdownHappened ? SHOWDOWN_MS : UNCONTESTED_MS);
+  for (const x of s.seats) if (x) { x.bet = 0; x.allIn = false; }
+}
+
+function finishUncontested(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
+  returnUncalled(s);
+  const winnerIdx = s.seats.findIndex((x) => x && x.inHand && !x.folded);
+  const pot = s.seats.reduce((a, x) => a + (x && x.inHand ? x.contributed : 0), 0);
+  completeHand(s, cfg, now, fx, new Map([[winnerIdx, pot]]), new Map(), false);
+}
+
+function showdown(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
+  returnUncalled(s);
+  const live = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.inHand && !x.folded) as { x: Seat; i: number }[];
+  const all = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.inHand) as { x: Seat; i: number }[];
+  const values = new Map<number, ReturnType<typeof evaluate>>();
+  for (const { x, i } of live) {
+    values.set(i, evaluate([...x.hole!, ...s.board]));
+    x.shown = true;
+  }
+  const levels = [...new Set(live.map(({ x }) => x.contributed))].sort((a, b) => a - b);
+  const won = new Map<number, number>();
+  let prev = 0;
+  levels.forEach((level, li) => {
+    const isTop = li === levels.length - 1;
+    let amount = 0;
+    for (const { x } of all) {
+      const cap = isTop ? x.contributed : Math.min(x.contributed, level);
+      amount += Math.max(0, cap - Math.min(x.contributed, prev));
+    }
+    prev = level;
+    if (amount === 0) return;
+    const eligible = live.filter(({ x }) => x.contributed >= level);
+    const best = Math.max(...eligible.map(({ i }) => values.get(i)!.score));
+    const winners = eligible.filter(({ i }) => values.get(i)!.score === best).map(({ i }) => i);
+    // order winners clockwise from the button for odd chips
+    const n = s.seats.length;
+    const dist = (x: number) => (x - s.button - 1 + 2 * n) % n;
+    winners.sort((a, b) => dist(a) - dist(b));
+    const share = Math.floor(amount / winners.length);
+    let rem = amount - share * winners.length;
+    for (const w of winners) {
+      won.set(w, (won.get(w) ?? 0) + share + (rem > 0 ? 1 : 0));
+      if (rem > 0) rem--;
+    }
+  });
+  const hands = new Map<number, { category: number; name: string }>();
+  for (const [i, v] of values) hands.set(i, { category: v.category, name: v.name });
+  completeHand(s, cfg, now, fx, won, hands, true);
+}
+
+export type Action = "fold" | "check" | "call" | "raise" | "allin";
+
+export function legalActions(s: TableState, cfg: TableConfig, i: number) {
+  const seat = s.seats[i];
+  if (!seat || s.toAct !== i || !isBetting(s.phase)) return null;
+  const toCall = Math.min(s.currentBet - seat.bet, seat.stack);
+  const maxTo = seat.bet + seat.stack;
+  const minTo = Math.min(s.currentBet === 0 ? cfg.bb : s.currentBet + s.minRaise, maxTo);
+  const othersCanAct = s.seats.some((x, j) => j !== i && x && x.inHand && !x.folded && !x.allIn);
+  return {
+    canCheck: toCall === 0,
+    toCall,
+    canRaise: maxTo > s.currentBet && othersCanAct,
+    minRaiseTo: minTo,
+    maxRaiseTo: maxTo,
+    pot: s.seats.reduce((a, x) => a + (x ? x.contributed : 0), 0),
+    currentBet: s.currentBet,
+  };
+}
+
+export function act(s: TableState, cfg: TableConfig, i: number, action: Action, amount: number, now: number, fx: Effects) {
+  const seat = s.seats[i];
+  if (!seat) throw new Error("No seat");
+  if (!isBetting(s.phase) || s.toAct !== i) throw new Error("Not your turn");
+  const toCall = s.currentBet - seat.bet;
+  const pay = (a: number) => {
+    seat.stack -= a;
+    seat.bet += a;
+    seat.contributed += a;
+    if (seat.stack === 0) seat.allIn = true;
+  };
+  if (action === "allin") {
+    const to = seat.bet + seat.stack;
+    if (to <= s.currentBet) action = "call";
+    else {
+      action = "raise";
+      amount = to;
+    }
+  }
+  switch (action) {
+    case "fold":
+      seat.folded = true;
+      seat.lastAction = "Fold";
+      log(s, `${seat.username} folds`);
+      break;
+    case "check":
+      if (toCall > 0) throw new Error("Cannot check");
+      seat.lastAction = "Check";
+      log(s, `${seat.username} checks`);
+      break;
+    case "call": {
+      if (toCall <= 0) throw new Error("Nothing to call");
+      const a = Math.min(toCall, seat.stack);
+      pay(a);
+      seat.lastAction = seat.allIn ? "All-in" : "Call";
+      log(s, `${seat.username} calls ${fmt(a)}`);
+      break;
+    }
+    case "raise": {
+      const to = Math.floor(amount);
+      const maxTo = seat.bet + seat.stack;
+      if (to > maxTo) throw new Error("Not enough chips");
+      if (to <= s.currentBet) throw new Error("Raise must exceed current bet");
+      const minTo = s.currentBet === 0 ? cfg.bb : s.currentBet + s.minRaise;
+      if (to < minTo && to !== maxTo) throw new Error(`Minimum raise is to ${fmt(minTo)}`);
+      const raiseSize = to - s.currentBet;
+      const wasBet = s.currentBet === 0;
+      pay(to - seat.bet);
+      if (raiseSize >= s.minRaise) s.minRaise = raiseSize;
+      s.currentBet = to;
+      for (const x of s.seats) if (x && x !== seat && x.inHand && !x.folded && !x.allIn) x.acted = false;
+      seat.lastAction = seat.allIn ? "All-in" : wasBet ? "Bet" : "Raise";
+      log(s, `${seat.username} ${seat.allIn ? "goes all-in to" : wasBet ? "bets" : "raises to"} ${fmt(to)}`);
+      break;
+    }
+    default:
+      throw new Error("Unknown action");
+  }
+  seat.acted = true;
+  if (action !== "fold") seat.timeouts = 0;
+  progress(s, cfg, now, i, fx);
+}
+
+/** Player wants to leave. Folds them if needed; chips paid out now or at hand end. */
+export function leave(s: TableState, cfg: TableConfig, i: number, now: number, fx: Effects) {
+  const seat = s.seats[i];
+  if (!seat) return;
+  if (seat.status === "reserved") {
+    s.seats[i] = null;
+    return;
+  }
+  seat.leaving = true;
+  if (seat.inHand && isBetting(s.phase) && !seat.folded) {
+    if (seat.allIn) return; // can't fold an all-in; paid out after the hand
+    if (s.toAct === i) {
+      act(s, cfg, i, "fold", 0, now, fx);
+    } else {
+      seat.folded = true;
+      seat.lastAction = "Fold";
+      log(s, `${seat.username} folds`);
+      const live = s.seats.filter((x) => x && x.inHand && !x.folded);
+      if (live.length === 1) progress(s, cfg, now, i, fx);
+    }
+  }
+  if (!seat.inHand || s.phase === "complete" || s.phase === "waiting") {
+    removeSeat(s, i, fx, "leave");
+  } else if (seat.folded && seat.stack > 0) {
+    // Hand still running: their chips already in the pot stay there, but the rest of
+    // their stack goes home right now. The empty seat is cleared after the hand.
+    fx.payouts.push({ userId: seat.userId, wallet: seat.wallet, amount: seat.stack, reason: "leave" });
+    seat.stack = 0;
+  }
+}
+
+/** Advance time: timeouts, disconnects, between-hand cleanup, new hands. */
+export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, newSeed: () => string) {
+  for (let guard = 0; guard < 20; guard++) {
+    // expire stale reservations
+    s.seats.forEach((x, i) => {
+      if (x && x.status === "reserved" && x.reservedUntil !== null && x.reservedUntil < now) s.seats[i] = null;
+    });
+    // disconnects -> sit out
+    for (const x of s.seats) {
+      if (x && x.status === "active" && now - x.lastSeen > DISCONNECT_MS) {
+        x.status = "sitout";
+        x.sitoutSince = now;
+        x.sitoutReason = "disconnect";
+      }
+    }
+    // action timeout
+    if (isBetting(s.phase) && s.toAct !== null && s.deadline !== null && now >= s.deadline) {
+      const i = s.toAct;
+      const seat = s.seats[i]!;
+      const canCheck = s.currentBet - seat.bet <= 0;
+      seat.timeouts += 1;
+      if (seat.timeouts >= 2 && seat.status === "active") {
+        seat.status = "sitout";
+        seat.sitoutSince = now;
+        seat.sitoutReason = "timeout";
+      }
+      act(s, cfg, i, canCheck ? "check" : "fold", 0, now, fx);
+      continue;
+    }
+    if (s.phase === "complete" && s.deadline !== null && now >= s.deadline) {
+      s.phase = "waiting";
+      s.board = [];
+      s.toAct = null;
+      s.deadline = null;
+      s.winners = [];
+      for (const x of s.seats) if (x) {
+        x.inHand = false;
+        x.folded = false;
+        x.hole = null;
+        x.shown = false;
+        x.contributed = 0;
+        x.bet = 0;
+        x.lastAction = null;
+      }
+    }
+    if (s.phase === "waiting") {
+      s.seats.forEach((x, i) => {
+        if (!x || x.status === "reserved") return;
+        if (x.leaving) removeSeat(s, i, fx, "leave");
+        else if (x.stack === 0) removeSeat(s, i, fx, "bust");
+        else if (x.status === "sitout" && x.sitoutSince !== null && now - x.sitoutSince > SITOUT_KICK_MS) removeSeat(s, i, fx, "idle");
+        else if (x.status === "active" && x.stack < cfg.bb) {
+          x.status = "sitout";
+          x.sitoutSince = now;
+          x.sitoutReason = "broke";
+        }
+      });
+      if (startHand(s, cfg, now, newSeed(), fx)) continue;
+      s.deadline = null;
+    }
+    return;
+  }
+}
+
+/** Next moment at which this table needs a tick even if nobody is watching. */
+export function nextDeadline(s: TableState): number | null {
+  const ds: number[] = [];
+  if (s.deadline) ds.push(s.deadline);
+  for (const x of s.seats) {
+    if (!x) continue;
+    if (x.status === "reserved" && x.reservedUntil) ds.push(x.reservedUntil);
+    if (x.status === "active") ds.push(x.lastSeen + DISCONNECT_MS);
+    if (x.status === "sitout" && x.sitoutSince) ds.push(x.sitoutSince + SITOUT_KICK_MS);
+  }
+  return ds.length ? Math.min(...ds) : null;
+}
+
+/** Client-safe projection: hides the deck, seed and other players' hole cards. */
+export function viewFor(s: TableState, cfg: TableConfig, userId: string | null) {
+  const mySeat = userId ? s.seats.findIndex((x) => x && x.userId === userId) : -1;
+  return {
+    handNo: s.handNo,
+    phase: s.phase,
+    button: s.button,
+    sbSeat: s.sbSeat,
+    bbSeat: s.bbSeat,
+    board: s.board,
+    toAct: s.toAct,
+    currentBet: s.currentBet,
+    deadline: s.deadline,
+    seedHash: s.seedHash,
+    winners: s.winners,
+    lastHand: s.lastHand,
+    log: s.log.slice(-12),
+    pot: isBetting(s.phase) ? s.seats.reduce((a, x) => a + (x ? x.contributed : 0), 0) : 0,
+    mySeat,
+    legal: mySeat >= 0 ? legalActions(s, cfg, mySeat) : null,
+    seats: s.seats.map((x, i) =>
+      x
+        ? {
+            userId: x.userId,
+            username: x.username,
+            avatar: x.avatar,
+            level: x.level,
+            status: x.status,
+            leaving: x.leaving,
+            stack: x.stack,
+            inHand: x.inHand,
+            folded: x.folded,
+            allIn: x.allIn,
+            bet: x.bet,
+            lastAction: x.lastAction,
+            sitoutReason: x.sitoutReason,
+            hole: x.hole ? (i === mySeat || x.shown ? x.hole : x.hole.map(() => "??")) : null,
+          }
+        : null,
+    ),
+  };
+}
+
+export type TableView = ReturnType<typeof viewFor>;

@@ -1,0 +1,51 @@
+# RankedBet: onchain poker
+
+No-limit Texas Hold'em on Solana with USDC chips. No KYC, no rake, and no custody of idle funds: a player's
+money sits in their own Privy embedded wallet and only moves into the table escrow while they are seated.
+
+## How money moves
+
+| Step | What happens |
+| --- | --- |
+| **Deposit** | Buy USDC with a card through Privy's funding flow, or send USDC (Solana) to your embedded wallet address. |
+| **Buy-in** | The server builds a USDC transfer *wallet → escrow* with the **escrow as fee payer**. The player signs it with their embedded wallet; the server checks the message is byte-for-byte what it built, co-signs and broadcasts. Players never need SOL. |
+| **Play** | Chips are tracked in Postgres. Every hand's deck is committed (`sha256(seed)`) before dealing and the seed is revealed after (`/fairness`). |
+| **Cash out** | Leaving a table (or getting auto-removed after idling or disconnecting) queues a payout *escrow → player wallet*. The tx signature is stored **before** broadcast, so a crash can never double-pay or lose a payout: `reconcile()` settles anything in limbo once its blockhash expires. |
+| **Withdraw** | Same gasless pattern: player signs *wallet → any address*, the escrow pays the fee. Users can also export their private key at any time. |
+
+`/fairness` shows proof of reserves: escrow USDC balance vs. chips in play plus pending payouts.
+
+## Stack
+
+- Next.js 16 (App Router), Tailwind v4
+- Privy: auth, embedded Solana wallets, card on-ramp, server wallet for the escrow
+- Postgres (Neon). Table state is a JSONB row updated under `SELECT … FOR UPDATE`; clients poll once a second.
+  Timeouts and new hands are advanced lazily on read (`tick()`), so nothing depends on a background worker.
+- `@solana/web3.js` + SPL token for transactions
+
+## Code map
+
+- `src/lib/poker/engine.ts`: pure NLHE state machine (blinds, side pots, all-ins, timeouts, sit-out, leave)
+- `src/lib/poker/evaluator.ts`: 7-card hand evaluator
+- `src/lib/game.ts`: DB-locked table operations, stats/XP/badges
+- `src/lib/payments.ts`: buy-ins, payouts, withdrawals, reconciliation, reserves
+- `src/lib/solana.ts`: escrow signer (Privy server wallet or local key) and transaction builders
+- `src/lib/progression.ts`: levels, Minecraft-style ranks, badges, daily rewards
+
+## Develop
+
+```bash
+cp .env.example .env.local   # fill in Privy + DATABASE_URL
+npm install
+npm run dev
+npx tsx scripts/sim.ts       # randomized engine fuzz test (chip conservation)
+```
+
+The schema is created automatically on first request.
+
+## Operating notes
+
+- **Fund the escrow with a little SOL.** It pays every network fee and creates token accounts for new players
+  (~0.002 SOL the first time a wallet receives USDC). Its address is on `/fairness`.
+- Use a dedicated RPC (`SOLANA_RPC_URL`) for production; the public endpoint is heavily rate limited.
+- Enable the login methods you want, plus card funding (MoonPay or Coinbase Onramp), in the Privy dashboard.

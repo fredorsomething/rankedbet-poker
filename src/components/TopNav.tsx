@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { fmtUsd } from "@/lib/config";
+import { levelFromXp } from "@/lib/progression";
+import { useApp } from "./Providers";
+import { useWallet } from "./hooks";
+import { LevelShield } from "./ui";
+
+const NAV = [
+  { href: "/", label: "Lobby", icon: "🃏" },
+  { href: "/leaderboard", label: "Leaderboard", icon: "🏆" },
+  { href: "/rewards", label: "Rewards", icon: "🎁" },
+  { href: "/fairness", label: "Fairness", icon: "🛡️" },
+];
+
+export default function TopNav({ onToggleChat }: { onToggleChat: () => void }) {
+  const { ready, authenticated, me, login, logout } = useApp();
+  const { info } = useWallet();
+  const path = usePathname();
+  const [menu, setMenu] = useState(false);
+  const canClaim = me && me.lastDaily !== new Date().toISOString().slice(0, 10);
+
+  return (
+    <header className="sticky top-0 z-50 h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
+      <button className="lg:hidden btn btn-dark !px-3 !py-2 text-sm" onClick={onToggleChat} aria-label="Toggle chat">
+        💬
+      </button>
+      <Link href="/" className="flex items-center gap-2 shrink-0">
+        <span className="text-2xl">♠️</span>
+        <span className="font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]">
+          RANKED<span className="text-gold">BET</span>
+        </span>
+      </Link>
+      <nav className="hidden md:flex items-center gap-1.5 ml-4">
+        {NAV.map((n) => {
+          const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+          return (
+            <Link
+              key={n.href}
+              href={n.href}
+              className={`relative font-display text-[15px] px-3.5 py-2 rounded-xl border ${active ? "border-gold/70 bg-gold/10 text-white" : "border-transparent bg-panel2 text-[#c9cbe0] hover:text-white"}`}
+            >
+              <span className="mr-1.5">{n.icon}</span>
+              {n.label}
+              {n.href === "/rewards" && canClaim && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="ml-auto flex items-center gap-2">
+        {ready && authenticated && me ? (
+          <>
+            <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl pl-3 pr-1 py-1 hover:border-violet/60">
+              <span className="text-[#2775ca] text-lg">●</span>
+              <span className="font-display text-lg text-white">{info ? fmtUsd(info.usdc) : "…"}</span>
+              <span className="btn btn-green !py-1 !px-3 text-sm">Deposit</span>
+            </Link>
+            <div className="relative">
+              <button onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-2 py-1.5">
+                <span className="text-xl">{me.avatar}</span>
+                <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />
+              </button>
+              {menu && (
+                <div className="absolute right-0 mt-2 w-48 panel p-1.5 shadow-2xl" onMouseLeave={() => setMenu(false)}>
+                  {me.username && (
+                    <Link onClick={() => setMenu(false)} href={`/u/${me.username}`} className="block px-3 py-2 rounded-lg hover:bg-panel2">
+                      👤 Profile
+                    </Link>
+                  )}
+                  <Link onClick={() => setMenu(false)} href="/wallet" className="block px-3 py-2 rounded-lg hover:bg-panel2">
+                    💰 Wallet
+                  </Link>
+                  {NAV.map((n) => (
+                    <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className="md:hidden block px-3 py-2 rounded-lg hover:bg-panel2">
+                      {n.icon} {n.label}
+                    </Link>
+                  ))}
+                  <button onClick={() => { setMenu(false); void logout(); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2 text-red-400">
+                    ⎋ Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <button className="btn btn-violet" onClick={login} disabled={!ready}>
+            Sign in
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}

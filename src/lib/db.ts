@@ -1,0 +1,175 @@
+import postgres from "postgres";
+import { TABLES } from "./config";
+import { emptyState } from "./poker/engine";
+
+const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
+
+declare global {
+  var __sql: postgres.Sql | undefined;
+  var __schemaReady: Promise<void> | undefined;
+}
+
+function makeSql() {
+  if (!url) throw new Error("DATABASE_URL is not set");
+  return postgres(url, {
+    max: 5,
+    idle_timeout: 20,
+    onnotice: () => {},
+    prepare: false, // compatible with pgbouncer / Neon pooler
+    ssl: url.includes("localhost") || url.includes("127.0.0.1") ? false : "require",
+    types: {
+      // bigint -> JS number (amounts are micro-USDC; safe well past $9B)
+      bigint: { to: 20, from: [20], serialize: (x: number) => String(x), parse: (x: string) => Number(x) },
+    },
+  });
+}
+
+export function sql() {
+  if (!globalThis.__sql) globalThis.__sql = makeSql();
+  return globalThis.__sql;
+}
+
+const SCHEMA = `
+create table if not exists users (
+  id text primary key,
+  seq bigserial,
+  username text unique,
+  avatar text not null default '🃏',
+  wallet text,
+  xp bigint not null default 0,
+  hands_played bigint not null default 0,
+  hands_won bigint not null default 0,
+  net_profit bigint not null default 0,
+  biggest_pot bigint not null default 0,
+  total_wagered bigint not null default 0,
+  chat_count bigint not null default 0,
+  daily_streak int not null default 0,
+  last_daily date,
+  badges text[] not null default '{}',
+  last_seen timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists users_xp_idx on users (xp desc);
+create index if not exists users_profit_idx on users (net_profit desc);
+
+create table if not exists poker_tables (
+  id text primary key,
+  state jsonb not null,
+  next_tick timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists deposits (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references users(id),
+  table_id text not null,
+  seat int not null,
+  amount bigint not null,
+  message text not null,
+  status text not null default 'created',
+  signature text,
+  last_valid_height bigint,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists deposits_user_idx on deposits (user_id, created_at desc);
+
+create table if not exists payouts (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references users(id),
+  wallet text not null,
+  amount bigint not null,
+  table_id text,
+  reason text,
+  status text not null default 'pending',
+  signature text,
+  last_valid_height bigint,
+  error text,
+  attempts int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists payouts_status_idx on payouts (status, created_at);
+create index if not exists payouts_user_idx on payouts (user_id, created_at desc);
+
+create table if not exists withdrawals (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references users(id),
+  destination text not null,
+  amount bigint not null,
+  message text not null,
+  status text not null default 'created',
+  signature text,
+  last_valid_height bigint,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists withdrawals_user_idx on withdrawals (user_id, created_at desc);
+
+create table if not exists hands (
+  id bigserial primary key,
+  table_id text not null,
+  hand_no int not null,
+  seed text not null,
+  seed_hash text not null,
+  board text[] not null,
+  pot bigint not null,
+  players jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists hands_table_idx on hands (table_id, id desc);
+
+create table if not exists chat (
+  id bigserial primary key,
+  user_id text not null references users(id),
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists kv (
+  key text primary key,
+  value text not null
+);
+`;
+
+export function ensureSchema(): Promise<void> {
+  if (!globalThis.__schemaReady) {
+    globalThis.__schemaReady = (async () => {
+      const db = sql();
+      await db.unsafe(SCHEMA);
+      for (const t of TABLES) {
+        await db`insert into poker_tables (id, state) values (${t.id}, ${db.json(emptyState(t.maxSeats) as never)}) on conflict (id) do nothing`;
+      }
+    })().catch((e) => {
+      globalThis.__schemaReady = undefined;
+      throw e;
+    });
+  }
+  return globalThis.__schemaReady;
+}
+
+export async function db() {
+  await ensureSchema();
+  return sql();
+}
+
+export type UserRow = {
+  id: string;
+  seq: number;
+  username: string | null;
+  avatar: string;
+  wallet: string | null;
+  xp: number;
+  hands_played: number;
+  hands_won: number;
+  net_profit: number;
+  biggest_pot: number;
+  total_wagered: number;
+  chat_count: number;
+  daily_streak: number;
+  last_daily: string | null;
+  badges: string[];
+  created_at: string;
+};
