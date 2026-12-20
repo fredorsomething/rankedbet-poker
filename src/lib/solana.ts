@@ -118,19 +118,19 @@ export function escrow(): Promise<Escrow> {
 
 /* ------------------------------ helpers ------------------------------ */
 
-const ata = (owner: PublicKey) => getAssociatedTokenAddressSync(MINT, owner, false);
+export const ata = (owner: PublicKey) => getAssociatedTokenAddressSync(MINT, owner, false);
 
-function budget(): TransactionInstruction[] {
+function budget(units = 80_000): TransactionInstruction[] {
   return [
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 80_000 }),
+    ComputeBudgetProgram.setComputeUnitLimit({ units }),
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Number(process.env.PRIORITY_MICROLAMPORTS || 100_000) }),
   ];
 }
 
-async function baseTx(feePayer: PublicKey, ixs: TransactionInstruction[]) {
+async function baseTx(feePayer: PublicKey, ixs: TransactionInstruction[], units?: number) {
   const { blockhash, lastValidBlockHeight } = await connection().getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer, blockhash, lastValidBlockHeight });
-  tx.add(...budget(), ...ixs);
+  tx.add(...budget(units), ...ixs);
   return { tx, lastValidBlockHeight };
 }
 
@@ -148,22 +148,37 @@ export async function solBalance(owner: string): Promise<number> {
 }
 
 /**
- * A user-signed USDC transfer where the escrow pays the fee. Returns the unsigned
+ * A transaction the user signs while the escrow pays the fee. Returns the unsigned
  * transaction for the user to sign and the exact message we expect back.
  */
-export async function buildUserTransfer(from: string, to: string, amount: number) {
+export async function buildUserTx(ixs: TransactionInstruction[], units?: number) {
   const e = await escrow();
-  const fromPk = new PublicKey(from);
-  const toPk = new PublicKey(to);
-  const { tx, lastValidBlockHeight } = await baseTx(e.address, [
-    createAssociatedTokenAccountIdempotentInstruction(e.address, ata(toPk), toPk, MINT),
-    createTransferCheckedInstruction(ata(fromPk), MINT, ata(toPk), fromPk, BigInt(amount), USDC_DECIMALS),
-  ]);
+  const { tx, lastValidBlockHeight } = await baseTx(e.address, ixs, units);
   return {
     transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
     message: tx.serializeMessage().toString("base64"),
     lastValidBlockHeight,
   };
+}
+
+/**
+ * A user-signed USDC transfer where the escrow pays the fee. If the wallet is short and
+ * the user has savings in Kamino, the missing amount is redeemed in the same transaction.
+ */
+export async function buildUserTransfer(from: string, to: string, amount: number) {
+  const { fundingIxs } = await import("./earn");
+  const e = await escrow();
+  const fromPk = new PublicKey(from);
+  const toPk = new PublicKey(to);
+  const pull = await fundingIxs(fromPk, e.address, amount);
+  return buildUserTx(
+    [
+      ...pull.ixs,
+      createAssociatedTokenAccountIdempotentInstruction(e.address, ata(toPk), toPk, MINT),
+      createTransferCheckedInstruction(ata(fromPk), MINT, ata(toPk), fromPk, BigInt(amount), USDC_DECIMALS),
+    ],
+    pull.ixs.length ? 300_000 : undefined,
+  );
 }
 
 /** Check a user-signed transfer matches what we built, co-sign as fee payer, broadcast. */

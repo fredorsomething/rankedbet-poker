@@ -72,25 +72,3 @@ export async function privySignSolanaTransaction(walletId: string, txBase64: str
   return signed;
 }
 
-export const EARN_VAULT_ID = process.env.PRIVY_EARN_VAULT_ID || "c9sqq4jk96fa90w1wsrim8mp";
-
-export type VaultDetails = {
-  id: string;
-  name?: string;
-  provider?: string;
-  caip2?: string;
-  vault_address?: string;
-  asset_address?: string;
-  user_apy?: number | null;
-  [k: string]: unknown;
-};
-
-/** Privy Earn vault details (APY in basis points, chain as CAIP-2). */
-export async function privyGetVault(vaultId = EARN_VAULT_ID): Promise<VaultDetails> {
-  const res = await fetch(`https://api.privy.io/v1/earn/ethereum/vaults/${encodeURIComponent(vaultId)}`, {
-    headers: headers(),
-    next: { revalidate: 300 },
-  });
-  if (!res.ok) throw new Error(`Privy vault lookup failed (${res.status}): ${await res.text()}`);
-  return res.json();
-}
