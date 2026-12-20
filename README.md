@@ -11,6 +11,7 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 | **Buy-in** | The server builds a USDC transfer *wallet → escrow* with the **escrow as fee payer**. The player signs it with their embedded wallet; the server checks the message is byte-for-byte what it built, co-signs and broadcasts. Players never need SOL. |
 | **Play** | Chips are tracked in Postgres. Every hand's deck is committed (`sha256(seed)`) before dealing and the seed is revealed after (`/fairness`). |
 | **Cash out** | Leaving a table (or getting auto-removed after idling or disconnecting) queues a payout *escrow → player wallet*. The tx signature is stored **before** broadcast, so a crash can never double-pay or lose a payout: `reconcile()` settles anything in limbo once its blockhash expires. |
+| **Earn (opt-in)** | One switch on `/wallet`. Idle USDC is deposited into **Kamino Lend**'s main-market USDC reserve with `deposit_reserve_liquidity`, which mints kUSDC straight into the player's own wallet (no obligation account, no lock-up). The kUSDC exchange rate rises as borrowers pay interest; the APY shown is computed live from the reserve's on-chain rate curve. While it's on, idle USDC (≥ $1) is swept in automatically (never on a table page), and **buy-ins and withdrawals redeem the shortfall in the same transaction**, so the player never has to "unstake" first. Same gasless pattern: the escrow pays fees and the kUSDC account's rent. |
 | **Withdraw** | Same gasless pattern: player signs *wallet → any address*, the escrow pays the fee. Users can also export their private key at any time. |
 
 `/fairness` shows proof of reserves: escrow USDC balance vs. chips in play plus pending payouts.
@@ -29,6 +30,7 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 - `src/lib/poker/evaluator.ts`: 7-card hand evaluator
 - `src/lib/game.ts`: DB-locked table operations, stats/XP/badges
 - `src/lib/payments.ts`: buy-ins, payouts, withdrawals, reconciliation, reserves
+- `src/lib/earn.ts`: Kamino reserve reader (byte offsets match klend-sdk 14.1), APY, deposit/redeem instructions, auto-redeem for buy-ins
 - `src/lib/solana.ts`: escrow signer (Privy server wallet or local key) and transaction builders
 - `src/lib/progression.ts`: levels, Minecraft-style ranks, badges, daily rewards
 
@@ -48,4 +50,6 @@ The schema is created automatically on first request.
 - **Fund the escrow with a little SOL.** It pays every network fee and creates token accounts for new players
   (~0.002 SOL the first time a wallet receives USDC). Its address is on `/fairness`.
 - Use a dedicated RPC (`SOLANA_RPC_URL`) for production; the public endpoint is heavily rate limited.
+- Earn self-test: `GET /api/cron?selftest=earn&part=roundtrip` with `Authorization: Bearer $CRON_SECRET` reads the
+  Kamino reserve and simulates (never sends) a deposit + redeem. Set `EARN_DISABLED=1` to hide Earn.
 - Enable the login methods you want, plus card funding (MoonPay or Coinbase Onramp), in the Privy dashboard.
