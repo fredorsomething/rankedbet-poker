@@ -7,7 +7,7 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 
 | Step | What happens |
 | --- | --- |
-| **Deposit** | Buy USDC with a card through Privy's funding flow, or send USDC (Solana) to your embedded wallet address. |
+| **Deposit** | The **⚡ Deposit** button opens [Glide](https://paywithglide.xyz) (`@paywithglide/glide-react`, app id `rankedbet`): pay with a card, an exchange, or almost any token on any chain, and it settles as **USDC on Solana straight into the player's Privy embedded wallet** (`recipient` = their wallet, `currencyId` = `solana:101/token:EPjF…Dt1v`). Players can also send Solana USDC to their address directly. |
 | **Buy-in** | The server builds a USDC transfer *wallet → escrow* with the **escrow as fee payer**. The player signs it with their embedded wallet; the server checks the message is byte-for-byte what it built, co-signs and broadcasts. Players never need SOL. |
 | **Play** | Chips are tracked in Postgres. Every hand's deck is committed (`sha256(seed)`) before dealing and the seed is revealed after (`/fairness`). |
 | **Cash out** | Leaving a table (or getting auto-removed after idling or disconnecting) queues a payout *escrow → player wallet*. The tx signature is stored **before** broadcast, so a crash can never double-pay or lose a payout: `reconcile()` settles anything in limbo once its blockhash expires. |
@@ -19,7 +19,8 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 ## Stack
 
 - Next.js 16 (App Router), Tailwind v4
-- Privy: auth, embedded Solana wallets, card on-ramp, server wallet for the escrow
+- Privy: auth, embedded Solana wallets, server wallet for the escrow
+- Glide: deposits and conversion from any chain/token/card into Solana USDC
 - Postgres (Neon). Table state is a JSONB row updated under `SELECT … FOR UPDATE`; clients poll once a second.
   Timeouts and new hands are advanced lazily on read (`tick()`), so nothing depends on a background worker.
 - `@solana/web3.js` + SPL token for transactions
@@ -52,4 +53,4 @@ The schema is created automatically on first request.
 - Use a dedicated RPC (`SOLANA_RPC_URL`) for production; the public endpoint is heavily rate limited.
 - Earn self-test: `GET /api/cron?selftest=earn&part=roundtrip` with `Authorization: Bearer $CRON_SECRET` reads the
   Kamino reserve and simulates (never sends) a deposit + redeem. Set `EARN_DISABLED=1` to hide Earn.
-- Enable the login methods you want, plus card funding (MoonPay or Coinbase Onramp), in the Privy dashboard.
+- Enable the login methods you want in the Privy dashboard. Card and cross-chain deposits are handled by Glide, so Privy's funding methods can stay off.
