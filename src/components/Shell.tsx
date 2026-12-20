@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TopNav from "./TopNav";
 import ChatSidebar from "./ChatSidebar";
 import UsernameModal from "./UsernameModal";
@@ -8,8 +8,33 @@ import { WalletProvider } from "./hooks";
 import StatsBar from "./StatsBar";
 import Footer from "./Footer";
 
+const CHAT_KEY = "rb:chatCollapsed";
+
+/** Arrow pointing at a bar, like "⇤"; `flip` points it the other way. */
+function CollapseIcon({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" className={`w-[18px] h-[18px] ${flip ? "rotate-180" : ""}`} fill="none" aria-hidden>
+      <path d="M15 4v12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M3 10h9M7 5.5 2.5 10 7 14.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const tab =
+  "hidden lg:grid place-items-center w-11 h-11 rounded-xl border border-line bg-[#13141f] text-[#c9cbe0] hover:text-white hover:border-[#3a3f58] shadow-[0_4px_14px_rgba(0,0,0,.45)] transition-colors";
+
 export default function Shell({ children }: { children: React.ReactNode }) {
-  const [chatOpen, setChatOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false); // mobile overlay
+  const [collapsed, setCollapsed] = useState(false); // desktop sidebar
+  useEffect(() => {
+    const t = setTimeout(() => setCollapsed(localStorage.getItem(CHAT_KEY) === "1"), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const setChatCollapsed = (v: boolean) => {
+    setCollapsed(v);
+    localStorage.setItem(CHAT_KEY, v ? "1" : "0");
+  };
+
   return (
     <WalletProvider>
       <div className="min-h-screen stars flex flex-col">
@@ -19,10 +44,30 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex flex-1 min-h-0">
           <aside
-            className={`${chatOpen ? "fixed inset-0 top-[94px] z-40 flex" : "hidden"} lg:static lg:flex w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]`}
+            className={`${chatOpen ? "fixed inset-0 top-[94px] z-40 flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]`}
           >
             <ChatSidebar />
+            <button
+              type="button"
+              onClick={() => setChatCollapsed(true)}
+              aria-label="Minimize chat"
+              title="Minimize chat"
+              className={`${tab} absolute -right-[56px] bottom-[18px]`}
+            >
+              <CollapseIcon />
+            </button>
           </aside>
+          {collapsed && (
+            <button
+              type="button"
+              onClick={() => setChatCollapsed(false)}
+              aria-label="Open chat"
+              title="Open chat"
+              className={`${tab} fixed left-3 bottom-[18px] z-30`}
+            >
+              <CollapseIcon flip />
+            </button>
+          )}
           <main className="flex-1 min-w-0 flex flex-col">
             <div className="flex-1">{children}</div>
             <Footer />

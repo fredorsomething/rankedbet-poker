@@ -65,7 +65,7 @@ export default function ChatSidebar() {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
         }}
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-3"
+        className="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-3"
       >
         {msgs.length === 0 && <div className="text-muted text-sm text-center mt-10">No messages yet. Say gm 👋</div>}
         {msgs.map((m) => (

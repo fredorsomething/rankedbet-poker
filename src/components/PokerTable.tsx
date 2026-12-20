@@ -272,7 +272,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
         <div className="space-y-4">
           <div className="panel p-4">
             <div className="font-display text-lg mb-2">Hand log</div>
-            <div className="space-y-1 text-[13px] text-[#b9bcd3] max-h-[260px] overflow-y-auto">
+            <div className="space-y-1 text-[13px] text-[#b9bcd3] max-h-[260px] overflow-y-auto no-scrollbar">
               {view?.log.slice().reverse().map((l, i) => (
                 <div key={i} className={i === 0 ? "text-white" : ""}>
                   {l}

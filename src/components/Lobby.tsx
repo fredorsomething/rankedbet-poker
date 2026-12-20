@@ -69,7 +69,7 @@ export default function Lobby() {
         </div>
       </section>
 
-      <div className="flex items-center gap-2 mb-4 overflow-x-auto">
+      <div className="flex items-center gap-2 mb-4 overflow-x-auto no-scrollbar">
         {[
           ["all", "All rooms"],
           ["micro", "Micro"],

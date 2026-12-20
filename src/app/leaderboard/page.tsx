@@ -28,7 +28,7 @@ export default function Leaderboard() {
     <div className="p-4 sm:p-6 max-w-[900px] mx-auto">
       <h1 className="font-display text-4xl mb-1">🏆 Leaderboard</h1>
       <p className="text-muted mb-5">The best grinders on RankedBet. Ranks are earned, never bought.</p>
-      <div className="flex gap-2 mb-4 overflow-x-auto">
+      <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
         {TABS.map((x) => (
           <button
             key={x.k}

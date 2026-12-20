@@ -95,3 +95,7 @@ body { font-family: var(--font-rubik), system-ui, sans-serif; }
 .legal strong { color: #fff; }
 .legal .caps { text-transform: uppercase; font-size: 13.5px; letter-spacing: .01em; }
 .legal .callout { border: 1px solid #252838; background: #1a1c2a; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+
+/* scrollable without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
