@@ -18,7 +18,9 @@ import { connection } from "./solana";
  */
 
 export const KLEND = new PublicKey("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
-export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF");
+const MAIN_MARKET = "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF";
+const MAIN_USDC_RESERVE = "D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59";
+export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || MAIN_MARKET);
 export const EARN_AVAILABLE = CLUSTER === "mainnet-beta" && process.env.EARN_DISABLED !== "1";
 
 const NULL_PUBKEY = "nu11111111111111111111111111111111111111111";
@@ -95,7 +97,8 @@ let reserveAddress: Promise<PublicKey> | null = null;
 
 /** The main market's USDC reserve: from env, else found on-chain once (largest USDC reserve of the market). */
 function usdcReserveAddress(): Promise<PublicKey> {
-  if (process.env.KAMINO_USDC_RESERVE) return Promise.resolve(new PublicKey(process.env.KAMINO_USDC_RESERVE));
+  const fixed = process.env.KAMINO_USDC_RESERVE ?? (KAMINO_MARKET.toBase58() === MAIN_MARKET ? MAIN_USDC_RESERVE : "");
+  if (fixed) return Promise.resolve(new PublicKey(fixed));
   if (!reserveAddress) {
     reserveAddress = (async () => {
       const accs = await connection().getProgramAccounts(KLEND, {

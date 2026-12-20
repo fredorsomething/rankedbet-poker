@@ -10,7 +10,14 @@ import { USDC_MINT } from "@/lib/config";
 /** A wallet (on-curve owner of the ATA) that holds a lot of `mint`, for read-only simulations. */
 async function bigHolder(mint: PublicKey, skip = 0) {
   const conn = connection();
-  const top = await conn.getTokenLargestAccounts(mint, "confirmed");
+  let top: Awaited<ReturnType<typeof conn.getTokenLargestAccounts>> | null = null;
+  for (let i = 0; i < 6 && !top; i++) {
+    top = await conn.getTokenLargestAccounts(mint, "confirmed").catch(async () => {
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      return null;
+    });
+  }
+  if (!top) throw new Error("RPC rate-limited getTokenLargestAccounts");
   let seen = 0;
   for (const t of top.value.slice(0, 20)) {
     const info = await conn.getParsedAccountInfo(t.address, "confirmed");
