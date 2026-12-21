@@ -13,6 +13,7 @@ import { ChipIcon } from "./FreeChips";
 const NAV = [
   { href: "/", label: "Lobby", icon: "🃏" },
   { href: "/leaderboard", label: "Leaderboard", icon: "🏆" },
+  { href: "/players", label: "Players", icon: "👥" },
   { href: "/rewards", label: "Rewards", icon: "🎁" },
   { href: "/fairness", label: "Fairness", icon: "🛡️" },
 ];
@@ -41,9 +42,10 @@ export default function TopNav() {
               key={n.href}
               href={n.href}
               className={`relative font-display text-[15px] px-3.5 py-2 rounded-xl border ${active ? "border-gold/70 bg-gold/10 text-white" : "border-transparent bg-panel2 text-[#c9cbe0] hover:text-white"}`}
+              title={n.label}
             >
-              <span className="mr-1.5">{n.icon}</span>
-              {n.label}
+              <span className="xl:mr-1.5">{n.icon}</span>
+              <span className="hidden xl:inline">{n.label}</span>
               {n.href === "/rewards" && canClaim && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
             </Link>
           );

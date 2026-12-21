@@ -51,6 +51,7 @@ create table if not exists users (
 );
 create index if not exists users_xp_idx on users (xp desc);
 create index if not exists users_profit_idx on users (net_profit desc);
+create index if not exists users_lname_idx on users (lower(username));
 
 create table if not exists poker_tables (
   id text primary key,
