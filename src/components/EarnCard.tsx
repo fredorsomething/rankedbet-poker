@@ -88,8 +88,7 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
             </div>
           )}
           <div className="text-[11px] text-muted mt-2">
-            Variable rate: Kamino&apos;s USDC lending rate after RankedBet&apos;s share of the interest (we keep the first 4% a year, you get the next 3%,
-            anything above that is split 50/50). Taken only from interest, when money moves out of savings. Lending protocols carry smart-contract risk.
+            Variable rate, set by Kamino&apos;s USDC lending market. Lending protocols carry smart-contract risk.
           </div>
         </div>
         <button

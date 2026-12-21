@@ -76,9 +76,10 @@ export const GET = handle(async (req: Request) => {
       try {
         // deposit 1 USDC and redeem ~99% of the kUSDC it mints, in one simulated transaction
         const h = owner ? new PublicKey(owner) : await recentUsdcHolder(r.address);
-        const minted = usdcToCtokens(r, BigInt(1_000_000)) - BigInt(2);
+        const amt = BigInt(Math.max(1, Number(new URL(req.url).searchParams.get("amount") ?? 1_000_000)));
+        const minted = usdcToCtokens(r, amt) - BigInt(2);
         const back = (minted * BigInt(99)) / BigInt(100);
-        const ixs = [...(await depositIxs(h, e.address, BigInt(1_000_000))), ...(await redeemIxs(h, e.address, back, 1))];
+        const ixs = [...(await depositIxs(h, e.address, amt)), ...(await redeemIxs(h, e.address, back, 1))];
         const t = await buildUserTx(ixs, 400_000);
         out.roundtrip = { owner: h.toBase58(), minted: minted.toString(), redeem: back.toString(), ...(await simulate(t.transaction)) };
       } catch (err) {
