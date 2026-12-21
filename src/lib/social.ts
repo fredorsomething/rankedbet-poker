@@ -13,7 +13,9 @@ const REPS_PER_DAY = 10;
 
 async function findPlayer(username: string) {
   const sql = await db();
-  const name = String(username || "").replace(/^@/, "").trim();
+  const name = String(username || "")
+    .replace(/^@/, "")
+    .trim();
   if (!name) throw bad("Who do you want to send it to?");
   const [t] = await sql<UserRow[]>`select * from users where lower(username) = lower(${name})`;
   if (!t || !t.username) throw bad(`No player called ${name}`, 404);
@@ -61,13 +63,13 @@ async function settleTip(tipId: string) {
 
 export async function completeTip(u: Profile, tipId: string, signedTx: string) {
   const sql = await db();
-  const [t] = await sql<{ id: string; message: string }[]>`
+  const [t] = await sql<{ id: string; message: string; last_valid_height: number }[]>`
     update tips set status = 'submitting', updated_at = now()
-    where id = ${tipId} and from_id = ${u.id} and status = 'created' and created_at > now() - interval '2 minutes' returning id, message`;
+    where id = ${tipId} and from_id = ${u.id} and status = 'created' and created_at > now() - interval '2 minutes' returning id, message, last_valid_height`;
   if (!t) throw bad("Tip not found or expired. Please try again.");
   let sent: Awaited<ReturnType<typeof cosignAndSend>>;
   try {
-    sent = await cosignAndSend(signedTx, t.message, u.wallet);
+    sent = await cosignAndSend(signedTx, t.message, u.wallet, t.last_valid_height);
   } catch (err) {
     await sql`update tips set status = 'failed', error = ${(err as Error).message}, updated_at = now() where id = ${t.id}`;
     throw bad((err as Error).message);
@@ -99,7 +101,8 @@ export async function reconcileTips() {
   for (const t of rows) {
     const o = await signatureOutcome(t.signature, t.last_valid_height).catch(() => "pending" as const);
     if (o === "confirmed") await settleTip(t.id);
-    else if (o === "failed" || o === "expired") await sql`update tips set status = 'failed', updated_at = now() where id = ${t.id} and status in ('sent','unknown')`;
+    else if (o === "failed" || o === "expired")
+      await sql`update tips set status = 'failed', updated_at = now() where id = ${t.id} and status in ('sent','unknown')`;
   }
 }
 

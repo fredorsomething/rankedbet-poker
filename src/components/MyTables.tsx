@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { ACTION_MS } from "@/lib/config";
 import { TABLES, fmtChips, fmtUsd, type Currency } from "@/lib/config";
 import { ChipIcon } from "./FreeChips";
+import { UsdcIcon } from "./Usdc";
 import { useApp } from "./Providers";
 import { useNow, usePoll } from "./ui";
 
@@ -89,8 +90,8 @@ function TablesIcon({ className = "" }: { className?: string }) {
 function Stack({ t }: { t: MyTable }) {
   return (
     <span className="text-gold flex items-center gap-1 font-semibold text-sm">
-      {t.currency === "chips" && <ChipIcon />}
-      {fmtStack(t, t.stack)}
+      {t.currency === "chips" ? <ChipIcon /> : <UsdcIcon />}
+      {fmtStack(t, t.stack).replace("$", "")}
     </span>
   );
 }

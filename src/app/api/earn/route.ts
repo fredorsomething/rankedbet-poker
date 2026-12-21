@@ -1,13 +1,21 @@
 import { bad, body, handle, ok } from "@/lib/api";
 import { requireProfile, requireUser } from "@/lib/auth";
 import { completeEarn, prepareEarn, setEarn } from "@/lib/payments";
-import { EARN_AVAILABLE, loadReserve, reserveBlocked, supplyApy } from "@/lib/earn";
+import { EARN_AVAILABLE, EARN_FEE_BPS, loadReserve, netApy, reserveBlocked, supplyApy } from "@/lib/earn";
 
 /** Public: live Kamino USDC savings rate. */
 export const GET = handle(async () => {
   if (!EARN_AVAILABLE) return ok({ available: false, apy: 0 });
   const r = await loadReserve(60_000);
-  return ok({ available: !reserveBlocked(r), reason: reserveBlocked(r), apy: supplyApy(r), protocol: "Kamino", tvl: r.totalSupply });
+  return ok({
+    available: !reserveBlocked(r),
+    reason: reserveBlocked(r),
+    apy: netApy(r),
+    grossApy: supplyApy(r),
+    feePct: EARN_FEE_BPS / 100,
+    protocol: "Kamino",
+    tvl: r.totalSupply,
+  });
 });
 
 /** Start a savings move: { kind: 'deposit' | 'withdraw', amount?: micro-USDC | 'all' } */

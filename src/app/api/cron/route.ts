@@ -56,23 +56,34 @@ export const GET = handle(async (req: Request) => {
     const r = await loadReserve(0);
     const out: Record<string, unknown> = {
       reserve: {
-        address: r.address.toBase58(), status: r.status, blockCtokenUsage: r.blockCtokenUsage, blocked: reserveBlocked(r), apy: supplyApy(r),
-        totalSupply: r.totalSupply / 1e6, borrowed: r.borrowed / 1e6, collateralMint: r.collateralMint.toBase58(),
-        tokenProgram: r.liquidityTokenProgram.toBase58(), curve: r.curve, take: r.protocolTakeRatePct,
+        address: r.address.toBase58(),
+        status: r.status,
+        blockCtokenUsage: r.blockCtokenUsage,
+        blocked: reserveBlocked(r),
+        apy: supplyApy(r),
+        totalSupply: r.totalSupply / 1e6,
+        borrowed: r.borrowed / 1e6,
+        collateralMint: r.collateralMint.toBase58(),
+        tokenProgram: r.liquidityTokenProgram.toBase58(),
+        curve: r.curve,
+        take: r.protocolTakeRatePct,
         oracles: Object.fromEntries(Object.entries(r.oracles).map(([k, v]) => [k, v?.toBase58() ?? null])),
       },
     };
     const part = new URL(req.url).searchParams.get("part");
     const owner = new URL(req.url).searchParams.get("owner");
-    if (part === "roundtrip") try {
-      // deposit 1 USDC and redeem ~99% of the kUSDC it mints, in one simulated transaction
-      const h = owner ? new PublicKey(owner) : await recentUsdcHolder(r.address);
-      const minted = usdcToCtokens(r, BigInt(1_000_000)) - BigInt(2);
-      const back = (minted * BigInt(99)) / BigInt(100);
-      const ixs = [...(await depositIxs(h, e.address, BigInt(1_000_000))), ...(await redeemIxs(h, e.address, back))];
-      const t = await buildUserTx(ixs, 400_000);
-      out.roundtrip = { owner: h.toBase58(), minted: minted.toString(), redeem: back.toString(), ...(await simulate(t.transaction)) };
-    } catch (err) { out.roundtrip = { error: (err as Error).message }; }
+    if (part === "roundtrip")
+      try {
+        // deposit 1 USDC and redeem ~99% of the kUSDC it mints, in one simulated transaction
+        const h = owner ? new PublicKey(owner) : await recentUsdcHolder(r.address);
+        const minted = usdcToCtokens(r, BigInt(1_000_000)) - BigInt(2);
+        const back = (minted * BigInt(99)) / BigInt(100);
+        const ixs = [...(await depositIxs(h, e.address, BigInt(1_000_000))), ...(await redeemIxs(h, e.address, back, 1))];
+        const t = await buildUserTx(ixs, 400_000);
+        out.roundtrip = { owner: h.toBase58(), minted: minted.toString(), redeem: back.toString(), ...(await simulate(t.transaction)) };
+      } catch (err) {
+        out.roundtrip = { error: (err as Error).message };
+      }
     return ok(out);
   }
   await tickDueTables();

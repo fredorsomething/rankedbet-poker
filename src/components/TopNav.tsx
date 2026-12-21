@@ -10,6 +10,7 @@ import { spendableOf, useDeposit, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
 import { ChipIcon } from "./FreeChips";
 import { MyTablesButton } from "./MyTables";
+import { UsdcIcon } from "./Usdc";
 import { useSettings } from "./Settings";
 
 const NAV = [
@@ -81,7 +82,7 @@ export default function TopNav() {
               href="/wallet"
               className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-2 sm:px-3 py-1.5 hover:border-violet/60"
             >
-              <span className="text-[#2775ca] text-lg">●</span>
+              <UsdcIcon className="text-lg" />
               <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
                 <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-xs font-bold text-win -ml-1">

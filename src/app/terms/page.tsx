@@ -47,25 +47,25 @@ export default function TermsPage() {
       <h2>3. Eligibility and where you may play</h2>
       <ul>
         <li>
-          You must be at least <strong>18 years old</strong>, or the age of majority where you live if that is higher. Nobody under that age may use the Services,
-          even with a parent&apos;s or guardian&apos;s consent.
+          You must be at least <strong>18 years old</strong>, or the age of majority where you live if that is higher. Nobody under that age may use the
+          Services, even with a parent&apos;s or guardian&apos;s consent.
         </li>
         <li>
-          Online poker and real-money gaming are restricted or prohibited in some countries, states and territories. You are solely responsible for
-          knowing and following the laws that apply to you. <strong>Do not use the Services where doing so is illegal.</strong> The Services are not an offer or
+          Online poker and real-money gaming are restricted or prohibited in some countries, states and territories. You are solely responsible for knowing and
+          following the laws that apply to you. <strong>Do not use the Services where doing so is illegal.</strong> The Services are not an offer or
           solicitation in any jurisdiction where they are not permitted.
         </li>
         <li>
-          We may restrict or block access from any location at our sole discretion. You must not use a VPN, proxy or any other method to get around a
-          location restriction.
+          We may restrict or block access from any location at our sole discretion. You must not use a VPN, proxy or any other method to get around a location
+          restriction.
         </li>
         <li>
           You must not be on any sanctions list, or act on behalf of anyone who is, and must not use funds that come from or are intended for any unlawful
           activity.
         </li>
         <li>
-          We do not routinely verify identity. We may still ask for information or take other steps where we reasonably believe the law, fraud prevention or
-          the protection of other players requires it.
+          We do not routinely verify identity. We may still ask for information or take other steps where we reasonably believe the law, fraud prevention or the
+          protection of other players requires it.
         </li>
       </ul>
 
@@ -80,7 +80,9 @@ export default function TermsPage() {
           11.
         </li>
         <li>Accounts are personal and may not be sold, transferred, shared or used on behalf of anyone else.</li>
-        <li>Your username is permanent once chosen and must not impersonate anyone or be offensive. We may change or remove usernames that break these Terms.</li>
+        <li>
+          Your username is permanent once chosen and must not impersonate anyone or be offensive. We may change or remove usernames that break these Terms.
+        </li>
         <li>
           If you think someone else has access to your account, contact us right away at <Mail />.
         </li>
@@ -89,16 +91,16 @@ export default function TermsPage() {
       <h2>5. Your wallet and your funds</h2>
       <ul>
         <li>
-          When you sign up, Privy creates a <strong>self-custodial embedded Solana wallet</strong> for you. The USDC in it is yours. We cannot spend it,
-          freeze it or move it without a transaction that you sign. You can export your private key at any time from the Wallet page.
+          When you sign up, Privy creates a <strong>self-custodial embedded Solana wallet</strong> for you. The USDC in it is yours. We cannot spend it, freeze
+          it or move it without a transaction that you sign. You can export your private key at any time from the Wallet page.
         </li>
         <li>
           <strong>You alone are responsible for your private key and login methods.</strong> If you lose access to them, or someone else gains access, we may be
           unable to help and are not responsible for any resulting loss.
         </li>
         <li>
-          Balances are shown in US dollars for convenience but are held as USDC, a stablecoin issued by Circle. We do not control USDC and are not responsible for
-          its value, redemption or availability, or for the Solana network.
+          Balances are shown in US dollars for convenience but are held as USDC, a stablecoin issued by Circle. We do not control USDC and are not responsible
+          for its value, redemption or availability, or for the Solana network.
         </li>
         <li>
           Blockchain transactions are public, permanent and cannot be reversed. Funds sent to a wrong address, or on an unsupported network or token, are likely
@@ -127,30 +129,31 @@ export default function TermsPage() {
       <h2>7. Playing at the tables</h2>
       <ul>
         <li>
-          <strong>Buy-in.</strong> When you sit down, the USDC for your buy-in moves from your wallet into the table escrow wallet controlled by RankedBet,
-          and you receive table chips worth exactly the same amount, shown in US dollars. Buy-ins must be within the table&apos;s minimum and maximum.
+          <strong>Buy-in.</strong> When you sit down, the USDC for your buy-in moves from your wallet into the table escrow wallet controlled by RankedBet, and
+          you receive table chips worth exactly the same amount, shown in US dollars. Buy-ins must be within the table&apos;s minimum and maximum.
         </li>
         <li>
           <strong>Cash-out.</strong> When you leave a table, or are removed from it, your remaining stack is sent back to your wallet automatically. Cash-outs
           are usually completed within seconds but can be delayed by network conditions.
         </li>
         <li>
-          <strong>Table rules.</strong> Each player has a limited time to act. If it runs out, you check where possible and otherwise fold, and repeated timeouts sit you out. Players who
-          disconnect, or sit out for an extended period (currently around five minutes), may be removed from the table and cashed out. Standard No-Limit Texas
-          Hold&apos;em rules apply, including side pots for all-in players. Table stakes apply: you may only bet the chips in front of you at the start of a hand.
+          <strong>Table rules.</strong> Each player has a limited time to act. If it runs out, you check where possible and otherwise fold, and repeated
+          timeouts sit you out. Players who disconnect, or sit out for an extended period (currently around five minutes), may be removed from the table and
+          cashed out. Standard No-Limit Texas Hold&apos;em rules apply, including side pots for all-in players. Table stakes apply: you may only bet the chips
+          in front of you at the start of a hand.
         </li>
         <li>
-          <strong>Provably fair shuffling.</strong> Each deck is shuffled from a random seed. A cryptographic hash of the seed is published before the hand
-          is dealt and the seed is revealed afterwards, so anyone can check the deal on the <Link href="/fairness">Provably Fair</Link> page. The outcome of
-          every hand is determined by that shuffle and the players&apos; actions.
+          <strong>Provably fair shuffling.</strong> Each deck is shuffled from a random seed. A cryptographic hash of the seed is published before the hand is
+          dealt and the seed is revealed afterwards, so anyone can check the deal on the <Link href="/fairness">Provably Fair</Link> page. The outcome of every
+          hand is determined by that shuffle and the players&apos; actions.
         </li>
         <li>
-          <strong>Interface errors.</strong> A display glitch, animation error or out-of-date screen does not entitle you to any pot or result. The game
-          state recorded on our servers and the transactions on the blockchain are final.
+          <strong>Interface errors.</strong> A display glitch, animation error or out-of-date screen does not entitle you to any pot or result. The game state
+          recorded on our servers and the transactions on the blockchain are final.
         </li>
         <li>
-          <strong>Technical failures.</strong> If a malfunction prevents a hand from being completed fairly, we may void the hand and return each
-          player&apos;s contributions to that hand.
+          <strong>Technical failures.</strong> If a malfunction prevents a hand from being completed fairly, we may void the hand and return each player&apos;s
+          contributions to that hand.
         </li>
       </ul>
 
@@ -170,6 +173,11 @@ export default function TermsPage() {
         <li>withdrawals from Kamino can be delayed or temporarily unavailable when its market has little free liquidity; and</li>
         <li>Earn is not a bank account or a savings product, and it is not covered by any deposit insurance or compensation scheme.</li>
       </ul>
+      <p>
+        RankedBet keeps a share of the interest your Earn deposit makes (currently 20% of the interest, never any of your deposit). The rate we show is after
+        that share. It is taken in USDC when money moves out of Kamino, whether you switch Earn off, withdraw, or buy in from savings. We may change the share
+        with notice; a change only applies to interest earned after it.
+      </p>
       <p>You can switch Earn off at any time, which moves your funds back to your wallet when liquidity allows.</p>
 
       <h2>9. Levels, badges, rewards and leaderboards</h2>
@@ -189,22 +197,14 @@ export default function TermsPage() {
       <p>You agree not to, and not to help anyone else to:</p>
       <ol>
         <li>collude with other players, including sharing hole cards, soft-playing, or coordinating bets or folds;</li>
-        <li>
-          chip-dump, or deliberately lose chips to another player, including to move money between accounts or to launder funds;
-        </li>
-        <li>
-          use bots, scripts, solvers, real-time assistance software, or any other automated or outside help while playing;
-        </li>
+        <li>chip-dump, or deliberately lose chips to another player, including to move money between accounts or to launder funds;</li>
+        <li>use bots, scripts, solvers, real-time assistance software, or any other automated or outside help while playing;</li>
         <li>let anyone else play on your account, or play on anyone else&apos;s account;</li>
         <li>open or control more than one account;</li>
         <li>exploit bugs, errors or vulnerabilities instead of reporting them to us;</li>
-        <li>
-          probe, scan, attack, overload, reverse engineer or interfere with the Site, its servers, smart contracts, wallets or any related system;
-        </li>
+        <li>probe, scan, attack, overload, reverse engineer or interfere with the Site, its servers, smart contracts, wallets or any related system;</li>
         <li>scrape or collect data from the Services by automated means without our written permission;</li>
-        <li>
-          harass, threaten, abuse or impersonate others, or post spam, scams, phishing links, illegal content or hateful content in chat or usernames;
-        </li>
+        <li>harass, threaten, abuse or impersonate others, or post spam, scams, phishing links, illegal content or hateful content in chat or usernames;</li>
         <li>use funds that are proceeds of crime or that you are not entitled to use; or</li>
         <li>use the Services in any way that breaks the law or goes against the spirit of fair play.</li>
       </ol>
@@ -214,35 +214,27 @@ export default function TermsPage() {
 
       <h2>11. Investigations, suspension and termination</h2>
       <ul>
-        <li>
-          We may investigate suspected breaches of these Terms. While we do, we may block you from tables, chat or other features.
-        </li>
+        <li>We may investigate suspected breaches of these Terms. While we do, we may block you from tables, chat or other features.</li>
         <li>
           If we reasonably determine that you have broken these Terms, in particular section 10, we may permanently close your account. We may also withhold
           chips held in table escrow that we reasonably believe were obtained through prohibited conduct, and return them, where we can, to the players who were
           harmed.
         </li>
-        <li>
-          Because your wallet is self-custodial, funds that are already in your own wallet stay under your control even if your account is closed.
-        </li>
+        <li>Because your wallet is self-custodial, funds that are already in your own wallet stay under your control even if your account is closed.</li>
         <li>
           You can stop using the Services at any time. To close your account, leave all tables, withdraw your balance and email <Mail />.
         </li>
-        <li>
-          Sections that by their nature should survive termination, including 5, 8, 12 to 16 and 22, survive it.
-        </li>
+        <li>Sections that by their nature should survive termination, including 5, 8, 12 to 16 and 22, survive it.</li>
       </ul>
 
       <h2>12. Taxes</h2>
-      <p>
-        You are solely responsible for reporting and paying any taxes that apply to your winnings, transactions or Earn yield. We do not give tax advice.
-      </p>
+      <p>You are solely responsible for reporting and paying any taxes that apply to your winnings, transactions or Earn yield. We do not give tax advice.</p>
 
       <h2>13. Third-party services</h2>
       <p>
-        The Services depend on third parties, including Privy (accounts and wallets), Glide (deposits and conversion), Kamino (Earn), Circle (USDC), the
-        Solana network, and our hosting and infrastructure providers. They are not under our control, and we are not responsible for their availability,
-        actions, fees, terms or failures. Links to third-party sites are provided for convenience only.
+        The Services depend on third parties, including Privy (accounts and wallets), Glide (deposits and conversion), Kamino (Earn), Circle (USDC), the Solana
+        network, and our hosting and infrastructure providers. They are not under our control, and we are not responsible for their availability, actions, fees,
+        terms or failures. Links to third-party sites are provided for convenience only.
       </p>
 
       <h2>14. Intellectual property and licence</h2>
@@ -273,9 +265,7 @@ export default function TermsPage() {
         accounts, or your failure to keep your login methods and keys secure. Our total liability for all claims relating to the Services is limited to the
         greater of (a) the amount of your chips held in table escrow when the claim arose and (b) one hundred US dollars (US$100).
       </p>
-      <p>
-        Some jurisdictions do not allow certain warranties to be excluded or liability to be limited, so some of these limits may not apply to you.
-      </p>
+      <p>Some jurisdictions do not allow certain warranties to be excluded or liability to be limited, so some of these limits may not apply to you.</p>
 
       <h2>17. Indemnity</h2>
       <p>
@@ -286,9 +276,9 @@ export default function TermsPage() {
 
       <h2>18. Availability and maintenance</h2>
       <p>
-        We may update, suspend or discontinue any part of the Services at any time, with or without notice, including for maintenance or security reasons.
-        Where possible, we will let players cash out first. We are not liable for any delay or failure caused by events beyond our reasonable control, such
-        as network outages, blockchain congestion or failures, attacks, natural disasters, war or government action.
+        We may update, suspend or discontinue any part of the Services at any time, with or without notice, including for maintenance or security reasons. Where
+        possible, we will let players cash out first. We are not liable for any delay or failure caused by events beyond our reasonable control, such as network
+        outages, blockchain congestion or failures, attacks, natural disasters, war or government action.
       </p>
 
       <h2 id="responsible-gaming">19. Play responsibly</h2>
@@ -298,8 +288,8 @@ export default function TermsPage() {
         <a href={SITE.helpUrl} target="_blank" rel="noreferrer">
           BeGambleAware
         </a>{" "}
-        or a support service in your country. To have us block your account from playing, for a set period or permanently, email <Mail /> with the subject
-        line &ldquo;Self-exclusion&rdquo;.
+        or a support service in your country. To have us block your account from playing, for a set period or permanently, email <Mail /> with the subject line
+        &ldquo;Self-exclusion&rdquo;.
       </p>
 
       <h2>20. Children</h2>
@@ -311,9 +301,9 @@ export default function TermsPage() {
       <h2>21. Copyright complaints</h2>
       <p>
         If you believe content on the Site infringes your copyright, email <Mail /> with the subject line &ldquo;Copyright notice&rdquo;. Please include: your
-        contact details; a description of the work; where the material is on the Site; a statement that you believe in good faith the use is not authorised;
-        and a statement, made under penalty of perjury, that your notice is accurate and that you own the rights or are authorised to act for the owner. We
-        may remove the content and suspend repeat infringers.
+        contact details; a description of the work; where the material is on the Site; a statement that you believe in good faith the use is not authorised; and
+        a statement, made under penalty of perjury, that your notice is accurate and that you own the rights or are authorised to act for the owner. We may
+        remove the content and suspend repeat infringers.
       </p>
 
       <h2>22. Disputes, arbitration and governing law</h2>
@@ -326,11 +316,11 @@ export default function TermsPage() {
         contact details linked to your account. Both parties will try in good faith to resolve the dispute within 30 days.
       </p>
       <p className="caps">
-        If the dispute is not resolved within 30 days, it will be finally settled by confidential binding arbitration before a single arbitrator, conducted
-        in English{SITE.jurisdiction ? `, seated in ${SITE.jurisdiction}` : ""}, on an individual basis only. You and RankedBet each waive the right to a trial by jury and the right to bring or take part in any class,
-        collective or representative action. Either party may still bring an individual claim in a small-claims court that has jurisdiction, or seek urgent
-        injunctive relief from a competent court. If this arbitration agreement is found to be unenforceable, the dispute will be decided by the competent
-        courts of the jurisdiction named above.
+        If the dispute is not resolved within 30 days, it will be finally settled by confidential binding arbitration before a single arbitrator, conducted in
+        English{SITE.jurisdiction ? `, seated in ${SITE.jurisdiction}` : ""}, on an individual basis only. You and RankedBet each waive the right to a trial by
+        jury and the right to bring or take part in any class, collective or representative action. Either party may still bring an individual claim in a
+        small-claims court that has jurisdiction, or seek urgent injunctive relief from a competent court. If this arbitration agreement is found to be
+        unenforceable, the dispute will be decided by the competent courts of the jurisdiction named above.
       </p>
 
       <h2>23. General</h2>

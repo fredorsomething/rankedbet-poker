@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { TABLES, fmtUsd, isFree, type TableDef } from "@/lib/config";
+import { TABLES, isFree, type TableDef } from "@/lib/config";
 import { ChipIcon, ChipsPair } from "./FreeChips";
+import { UsdcIcon, UsdcPair } from "./Usdc";
 import { fmtStack, useMyTables, type MyTable } from "./MyTables";
 import PokerTable from "./PokerTable";
 import { useApp } from "./Providers";
@@ -48,14 +49,7 @@ function GridIcon() {
   );
 }
 
-const Blinds = ({ t }: { t: TableDef }) =>
-  isFree(t) ? (
-    <ChipsPair a={t.sb} b={t.bb} />
-  ) : (
-    <>
-      {fmtUsd(t.sb)}/{fmtUsd(t.bb)}
-    </>
-  );
+const Blinds = ({ t }: { t: TableDef }) => (isFree(t) ? <ChipsPair a={t.sb} b={t.bb} /> : <UsdcPair a={t.sb} b={t.bb} />);
 
 /**
  * Several tables at once. Two views: one table at a time with tabs to flick between them, or a
@@ -216,8 +210,8 @@ export default function MultiTable() {
                       <span className="font-display text-sm whitespace-nowrap">{d.name}</span>
                       {t && (
                         <span className="text-xs font-semibold flex items-center gap-0.5 opacity-90">
-                          {t.currency === "chips" && <ChipIcon />}
-                          {fmtStack(t, t.stack)}
+                          {t.currency === "chips" ? <ChipIcon /> : <UsdcIcon />}
+                          {fmtStack(t, t.stack).replace("$", "")}
                         </span>
                       )}
                       {t?.myTurn && <span className="w-2 h-2 rounded-full bg-current" title="Your turn" />}

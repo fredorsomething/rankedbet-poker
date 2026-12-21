@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { fmtUsd, isFree, type TableDef } from "@/lib/config";
 import { Chips, ChipsPair, FreeChipsCard } from "./FreeChips";
+import { Usdc, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
 import { ContinuePlaying } from "./MyTables";
 import { Toast, usePoll } from "./ui";
@@ -144,20 +145,12 @@ export default function Lobby() {
 
 /** An amount in the table's currency: USDC as "$1.00", free chips with the chip icon. */
 function Amt({ t, v }: { t: TableDef; v: number }) {
-  return isFree(t) ? <Chips v={v} /> : <>{fmtUsd(v)}</>;
+  return isFree(t) ? <Chips v={v} /> : <Usdc v={v} />;
 }
 
 /** Blinds or a buy-in range, with a single chip icon at free tables. */
 function Pair({ t, a, b, sep = "/" }: { t: TableDef; a: number; b: number; sep?: string }) {
-  return isFree(t) ? (
-    <ChipsPair a={a} b={b} sep={sep} />
-  ) : (
-    <>
-      {fmtUsd(a)}
-      {sep}
-      {fmtUsd(b)}
-    </>
-  );
+  return isFree(t) ? <ChipsPair a={a} b={b} sep={sep} /> : <UsdcPair a={a} b={b} sep={sep} />;
 }
 
 function TableCard({ t }: { t: LobbyTable }) {

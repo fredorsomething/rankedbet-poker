@@ -6,6 +6,7 @@ import { EXPLORER, EXPLORER_ADDR, fmtUsd } from "@/lib/config";
 import { useApp } from "./Providers";
 import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import EarnCard from "./EarnCard";
+import { Usdc } from "./Usdc";
 import { Toast, shortAddr } from "./ui";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -32,9 +33,7 @@ export default function WalletPage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
-  const deposit = useDeposit(
-    () => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }),
-  );
+  const deposit = useDeposit(() => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }));
 
   if (!authenticated) {
     return (
@@ -83,7 +82,7 @@ export default function WalletPage() {
           <div className="absolute inset-0 bg-gradient-to-br from-[#2775ca]/20 to-transparent pointer-events-none" />
           <div className="relative">
             <div className="text-muted text-sm font-semibold">WALLET BALANCE</div>
-            <div className="font-display text-5xl mt-1">{info ? fmtUsd(total) : "…"}</div>
+            <div className="font-display text-5xl mt-1">{info ? <Usdc v={total} className="gap-2.5" /> : "…"}</div>
             <div className="text-muted text-sm mt-1">
               USDC on Solana · held in your own embedded wallet
               {saved > 0 && info && (
@@ -148,8 +147,8 @@ export default function WalletPage() {
           <div className="font-display text-xl mb-1">Deposit</div>
           <p className="text-muted text-sm mb-3">
             Hit <b className="text-white">⚡ Deposit</b> to pay with a card, Apple Pay, an exchange, or almost any token on any chain: it arrives as{" "}
-            <b className="text-white">USDC on Solana</b> in your own wallet. Already have Solana USDC? Send it straight to your address below. You never need SOL:
-            we cover the network fees.
+            <b className="text-white">USDC on Solana</b> in your own wallet. Already have Solana USDC? Send it straight to your address below. You never need
+            SOL: we cover the network fees.
           </p>
           <div className="bg-black/30 border border-line rounded-xl p-3 font-mono text-sm break-all">{wallet ?? "Creating your wallet…"}</div>
           {wallet && (
@@ -181,9 +180,30 @@ export default function WalletPage() {
         <div className="font-display text-xl mb-3">Activity</div>
         <div className="divide-y divide-line text-sm">
           {[
-            ...(info?.deposits ?? []).map((d) => ({ k: `d${d.id}`, label: `Buy-in · ${d.table_id}`, amount: -d.amount, status: d.status, sig: d.signature, at: d.created_at })),
-            ...(info?.payouts ?? []).map((p) => ({ k: `p${p.id}`, label: `Cash-out (${p.reason})`, amount: p.amount, status: p.status, sig: p.signature, at: p.created_at })),
-            ...(info?.withdrawals ?? []).map((w) => ({ k: `w${w.id}`, label: `Withdraw → ${shortAddr(w.destination)}`, amount: -w.amount, status: w.status, sig: w.signature, at: w.created_at })),
+            ...(info?.deposits ?? []).map((d) => ({
+              k: `d${d.id}`,
+              label: `Buy-in · ${d.table_id}`,
+              amount: -d.amount,
+              status: d.status,
+              sig: d.signature,
+              at: d.created_at,
+            })),
+            ...(info?.payouts ?? []).map((p) => ({
+              k: `p${p.id}`,
+              label: `Cash-out (${p.reason})`,
+              amount: p.amount,
+              status: p.status,
+              sig: p.signature,
+              at: p.created_at,
+            })),
+            ...(info?.withdrawals ?? []).map((w) => ({
+              k: `w${w.id}`,
+              label: `Withdraw → ${shortAddr(w.destination)}`,
+              amount: -w.amount,
+              status: w.status,
+              sig: w.signature,
+              at: w.created_at,
+            })),
             ...(info?.earnTxs ?? []).map((t) => ({
               k: `e${t.id}`,
               label: t.kind === "deposit" ? "🌱 Moved into savings" : "🌱 Moved out of savings",
@@ -216,7 +236,9 @@ export default function WalletPage() {
                 )}
               </div>
             ))}
-          {info && !info.deposits.length && !info.payouts.length && !info.withdrawals.length && !info.earnTxs?.length && <div className="text-muted py-4">No activity yet.</div>}
+          {info && !info.deposits.length && !info.payouts.length && !info.withdrawals.length && !info.earnTxs?.length && (
+            <div className="text-muted py-4">No activity yet.</div>
+          )}
         </div>
       </div>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />

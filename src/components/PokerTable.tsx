@@ -10,6 +10,7 @@ import { useMyTables } from "./MyTables";
 import { ChipIcon, Chips, ChipsPair, useFreeChips } from "./FreeChips";
 import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { PRESETS, useSettings } from "./Settings";
+import { Usdc, UsdcIcon, UsdcPair } from "./Usdc";
 import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
 
 type Resp = { view: TableView; serverTime: number };
@@ -29,7 +30,7 @@ const fmtBB = (v: number, bb: number) => `${+(v / bb).toFixed(v % bb === 0 ? 0 :
 function Money({ v, className = "" }: { v: number; className?: string }) {
   const u = useContext(UnitCtx);
   if (u.inBB) return <span className={className}>{fmtBB(v, u.bb)}</span>;
-  return u.currency === "chips" ? <Chips v={v} className={className} /> : <span className={className}>{fmtUsd(v)}</span>;
+  return u.currency === "chips" ? <Chips v={v} className={className} /> : <Usdc v={v} className={className} />;
 }
 
 /* ---------- geometry: seats around a pill-shaped table that fills the space it's given ---------- */
@@ -335,7 +336,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
     </button>
   );
 
-  const blinds = free ? <ChipsPair a={def.sb} b={def.bb} /> : `${fmtUsd(def.sb)}/${fmtUsd(def.bb)}`;
+  const blinds = free ? <ChipsPair a={def.sb} b={def.bb} /> : <UsdcPair a={def.sb} b={def.bb} />;
 
   return (
     <UnitCtx.Provider value={{ currency: def.currency, bb: def.bb, inBB: settings.units === "bb" }}>
@@ -375,15 +376,8 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                 NLHE · {blinds}
                 <span className="max-md:hidden">
                   {" "}
-                  · Buy-in{" "}
-                  {free ? (
-                    <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" />
-                  ) : (
-                    <>
-                      {fmtUsd(def.minBuyin)}–{fmtUsd(def.maxBuyin)}
-                    </>
-                  )}{" "}
-                  · {free ? "free chips, no cash value" : "0% rake"}
+                  · Buy-in {free ? <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" /> : <UsdcPair a={def.minBuyin} b={def.maxBuyin} sep="–" />} ·{" "}
+                  {free ? "free chips, no cash value" : "0% rake"}
                 </span>
               </div>
             </div>
@@ -503,13 +497,9 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                         {s && s.bet > 0 && (
                           <div className="absolute z-[5] pop" style={{ left: bet.x, top: bet.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
                             <div className="flex items-center gap-1 bg-black/60 rounded-full pl-1 pr-2 py-0.5 whitespace-nowrap">
-                              {free ? (
-                                <ChipIcon className="text-[15px]" />
-                              ) : (
-                                <span className="w-3.5 h-3.5 rounded-full bg-gold border-2 border-dashed border-white/70" />
-                              )}
+                              {free ? <ChipIcon className="text-[15px]" /> : <UsdcIcon className="text-[15px]" />}
                               <span className="font-display text-[13px] text-white">
-                                {settings.units === "bb" ? fmtBB(s.bet, def.bb) : free ? fmtChips(s.bet) : fmtUsd(s.bet)}
+                                {settings.units === "bb" ? fmtBB(s.bet, def.bb) : free ? fmtChips(s.bet) : fmtUsd(s.bet).replace("$", "")}
                               </span>
                             </div>
                           </div>
@@ -630,7 +620,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                         </>
                       ) : (
                         <>
-                          You have <b className="text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</b> USDC.{" "}
+                          You have <b className="text-white">{info ? <Usdc v={spendableOf(info)} /> : "…"}</b> USDC.{" "}
                           <DepositLink className="text-gold hover:underline">Deposit →</DepositLink>
                         </>
                       )}
@@ -963,7 +953,9 @@ function ActionBar({
               />
             )}
             <div className={`relative ml-auto shrink-0 h-full ${tile ? "w-[76px]" : "w-[92px] sm:w-28"}`}>
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted text-[11px] font-bold">{u.inBB ? "BB" : chips ? <ChipIcon /> : "$"}</span>
+              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted text-[11px] font-bold">
+                {u.inBB ? "BB" : chips ? <ChipIcon /> : <UsdcIcon />}
+              </span>
               <input
                 inputMode="decimal"
                 className="input h-full !py-0 !pl-7 !pr-2 font-display text-right text-sm"

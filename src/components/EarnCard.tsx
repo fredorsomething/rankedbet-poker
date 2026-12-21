@@ -77,13 +77,23 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
                 <span className="text-muted"> / year</span>
               </div>
               {idle >= 1_000_000 && (
-                <button className="text-gold hover:underline disabled:opacity-50" disabled={busy} onClick={() => run(async () => void (await earn.move("deposit")))}>
+                <button
+                  className="text-gold hover:underline disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => run(async () => void (await earn.move("deposit")))}
+                >
                   Move idle {fmtUsd(idle)} in now
                 </button>
               )}
             </div>
           )}
-          <div className="text-[11px] text-muted mt-2">Variable rate set by Kamino&apos;s USDC lending market. Lending protocols carry smart-contract risk.</div>
+          <div className="text-[11px] text-muted mt-2">
+            Variable rate set by Kamino&apos;s USDC lending market
+            {info.earn.feePct
+              ? `, shown after RankedBet's ${info.earn.feePct}% share of the interest (taken only from interest, when you move money out of savings)`
+              : ""}
+            . Lending protocols carry smart-contract risk.
+          </div>
         </div>
         <button
           type="button"
@@ -99,7 +109,9 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
           >
             {busy ? "…" : on ? "✓" : ""}
           </span>
-          <span className={`absolute top-1/2 -translate-y-1/2 font-display text-sm ${on ? "left-3 text-white" : "right-3 text-muted"}`}>{on ? "ON" : "OFF"}</span>
+          <span className={`absolute top-1/2 -translate-y-1/2 font-display text-sm ${on ? "left-3 text-white" : "right-3 text-muted"}`}>
+            {on ? "ON" : "OFF"}
+          </span>
         </button>
       </div>
     </div>

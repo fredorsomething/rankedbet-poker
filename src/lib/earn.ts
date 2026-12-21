@@ -3,6 +3,7 @@ import { PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, TransactionInstruction } from "@
 import {
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
+  createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { CLUSTER, USDC_MINT } from "./config";
@@ -22,6 +23,8 @@ const MAIN_MARKET = "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF";
 const MAIN_USDC_RESERVE = "D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59";
 export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || MAIN_MARKET);
 export const EARN_AVAILABLE = CLUSTER === "mainnet-beta" && process.env.EARN_DISABLED !== "1";
+/** The house's share of the interest players earn, in basis points (2000 = 20%). Charged when kUSDC is redeemed. */
+export const EARN_FEE_BPS = Math.max(0, Math.min(5000, Math.round(Number(process.env.EARN_FEE_BPS ?? 2000)) || 0));
 
 const NULL_PUBKEY = "nu11111111111111111111111111111111111111111";
 const DEFAULT_PUBKEY = PublicKey.default.toBase58();
@@ -103,11 +106,7 @@ function usdcReserveAddress(): Promise<PublicKey> {
     reserveAddress = (async () => {
       const accs = await connection().getProgramAccounts(KLEND, {
         commitment: "confirmed",
-        filters: [
-          { dataSize: RESERVE_SIZE },
-          { memcmp: { offset: 32, bytes: KAMINO_MARKET.toBase58() } },
-          { memcmp: { offset: 128, bytes: USDC_MINT } },
-        ],
+        filters: [{ dataSize: RESERVE_SIZE }, { memcmp: { offset: 32, bytes: KAMINO_MARKET.toBase58() } }, { memcmp: { offset: 128, bytes: USDC_MINT } }],
       });
       if (!accs.length) throw new Error("Kamino USDC reserve not found");
       const best = accs
@@ -160,6 +159,40 @@ export function supplyApy(r: Reserve) {
   const util = r.borrowed / r.totalSupply;
   const apr = util * borrowRate(util, r.curve) * (1 - r.protocolTakeRatePct / 100);
   return (1 + apr / SLOTS_PER_YEAR) ** SLOTS_PER_YEAR - 1;
+}
+
+/** APY players actually get, after the house's share of the interest. */
+export const netApy = (r: Reserve) => supplyApy(r) * (1 - EARN_FEE_BPS / 10_000);
+
+/** micro-USDC one micro-kUSDC is worth right now (only ever goes up). */
+export const ctokenRate = (r: Reserve) => Number(ctokensToUsdc(r, BigInt(1e12))) / 1e12;
+
+/** Where the house's share of the interest goes. */
+async function feeOwner(): Promise<PublicKey> {
+  if (process.env.EARN_FEE_WALLET) return new PublicKey(process.env.EARN_FEE_WALLET);
+  const { escrow } = await import("./solana");
+  return (await escrow()).address;
+}
+
+/** The average rate a wallet bought its kUSDC at. Null for positions from before fees, which are never charged. */
+export async function entryRate(owner: string): Promise<number | null> {
+  const { db } = await import("./db");
+  const sql = await db();
+  const [u] = await sql<{ r: number | null }[]>`select earn_entry_rate as r from users where wallet = ${owner}`;
+  return u?.r ?? null;
+}
+
+/** The house's share, per micro-kUSDC, of the interest earned since the wallet bought in. */
+async function feePerCtoken(owner: string, r: Reserve) {
+  if (!EARN_FEE_BPS) return 0;
+  const entry = await entryRate(owner);
+  if (entry === null) return 0;
+  return (Math.max(0, ctokenRate(r) - entry) * EARN_FEE_BPS) / 10_000;
+}
+
+/** The house's share of the interest on `ctokens` kUSDC, in micro-USDC. */
+export async function yieldFee(owner: string, r: Reserve, ctokens: bigint) {
+  return Math.floor(Number(ctokens) * (await feePerCtoken(owner, r)));
 }
 
 /** USDC (micro) that `ctokens` redeem for, rounded down like the program does. */
@@ -250,19 +283,27 @@ export async function depositIxs(owner: PublicKey, payer: PublicKey, amount: big
   ];
 }
 
-/** Instructions to redeem `ctokens` kUSDC back to USDC in the wallet. */
-export async function redeemIxs(owner: PublicKey, payer: PublicKey, ctokens: bigint) {
+/** Instructions to redeem `ctokens` kUSDC back to USDC in the wallet, then pay the house `fee` micro-USDC of the interest. */
+export async function redeemIxs(owner: PublicKey, payer: PublicKey, ctokens: bigint, fee = 0) {
   const r = await loadReserve();
-  return [
+  const ixs = [
     createAssociatedTokenAccountIdempotentInstruction(payer, usdcAta(r, owner), owner, r.liquidityMint, r.liquidityTokenProgram),
     refreshReserveIx(r),
     redeemIx(r, owner, ctokens),
   ];
+  if (fee > 0) {
+    const house = await feeOwner();
+    ixs.push(
+      createAssociatedTokenAccountIdempotentInstruction(payer, usdcAta(r, house), house, r.liquidityMint, r.liquidityTokenProgram),
+      createTransferCheckedInstruction(usdcAta(r, owner), r.liquidityMint, usdcAta(r, house), owner, BigInt(fee), 6, [], r.liquidityTokenProgram),
+    );
+  }
+  return ixs;
 }
 
-/** The user's kUSDC balance and what it's worth in micro-USDC right now. */
-export async function earnPosition(owner: string): Promise<{ ctokens: bigint; value: number }> {
-  if (!EARN_AVAILABLE) return { ctokens: BigInt(0), value: 0 };
+/** The user's kUSDC balance and what it's worth in micro-USDC right now, after the house's share of the interest. */
+export async function earnPosition(owner: string): Promise<{ ctokens: bigint; value: number; fee: number }> {
+  if (!EARN_AVAILABLE) return { ctokens: BigInt(0), value: 0, fee: 0 };
   const r = await loadReserve();
   let ctokens = BigInt(0);
   try {
@@ -271,7 +312,8 @@ export async function earnPosition(owner: string): Promise<{ ctokens: bigint; va
   } catch {
     /* no kUSDC account yet */
   }
-  return { ctokens, value: Number(ctokensToUsdc(r, ctokens)) };
+  const fee = ctokens > BigInt(0) ? await yieldFee(owner, r, ctokens).catch(() => 0) : 0;
+  return { ctokens, value: Number(ctokensToUsdc(r, ctokens)) - fee, fee };
 }
 
 /**
@@ -285,13 +327,16 @@ export async function fundingIxs(owner: PublicKey, payer: PublicKey, amount: num
   const pos = await earnPosition(owner.toBase58());
   if (pos.ctokens === BigInt(0)) return { ixs: [] as TransactionInstruction[], fromEarn: 0 };
   const r = await loadReserve(0);
-  const short = BigInt(amount - usdc);
-  let ctokens = usdcToCtokens(r, short);
+  const short = amount - usdc;
+  // redeem enough that the shortfall is still covered after the house's share of the interest
+  const cut = await feePerCtoken(owner.toBase58(), r);
+  let ctokens = BigInt(Math.ceil(short / (ctokenRate(r) - cut)) + 2);
   if (ctokens > pos.ctokens) ctokens = pos.ctokens;
-  if (ctokensToUsdc(r, ctokens) + BigInt(usdc) < BigInt(amount)) {
+  const fee = Math.floor(Number(ctokens) * cut);
+  if (Number(ctokensToUsdc(r, ctokens)) - fee + usdc < amount) {
     throw new Error(`Not enough USDC (have $${((usdc + pos.value) / 1e6).toFixed(2)} including savings).`);
   }
-  return { ixs: await redeemIxs(owner, payer, ctokens), fromEarn: Number(short) };
+  return { ixs: await redeemIxs(owner, payer, ctokens, fee), fromEarn: short };
 }
 
 /** Spendable = wallet USDC + savings. */

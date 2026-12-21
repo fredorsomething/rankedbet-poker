@@ -1,17 +1,6 @@
 import "server-only";
-import {
-  ComputeBudgetProgram,
-  Connection,
-  Keypair,
-  PublicKey,
-  Transaction,
-  type TransactionInstruction,
-} from "@solana/web3.js";
-import {
-  createAssociatedTokenAccountIdempotentInstruction,
-  createTransferCheckedInstruction,
-  getAssociatedTokenAddressSync,
-} from "@solana/spl-token";
+import { ComputeBudgetProgram, Connection, Keypair, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import bs58 from "bs58";
 import { CLUSTER, USDC_DECIMALS, USDC_MINT } from "./config";
 import { db } from "./db";
@@ -19,9 +8,7 @@ import { privyCreateSolanaWallet, privySignSolanaTransaction } from "./privy";
 
 const MINT = new PublicKey(USDC_MINT);
 
-export const RPC_URL =
-  process.env.SOLANA_RPC_URL ||
-  (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com");
+export const RPC_URL = process.env.SOLANA_RPC_URL || (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com");
 
 let _conn: Connection | null = null;
 export function connection() {
@@ -112,7 +99,11 @@ async function resolveEscrow(): Promise<Escrow> {
 }
 
 export function escrow(): Promise<Escrow> {
-  if (!_escrow) _escrow = resolveEscrow().catch((e) => { _escrow = null; throw e; });
+  if (!_escrow)
+    _escrow = resolveEscrow().catch((e) => {
+      _escrow = null;
+      throw e;
+    });
   return _escrow;
 }
 
@@ -182,7 +173,8 @@ export async function buildUserTransfer(from: string, to: string, amount: number
 }
 
 /** Check a user-signed transfer matches what we built, co-sign as fee payer, broadcast. */
-export async function cosignAndSend(signedB64: string, expectedMessage: string, signer: string) {
+/** `lastValidBlockHeight` comes from when we built the transaction: it isn't part of the signed bytes. */
+export async function cosignAndSend(signedB64: string, expectedMessage: string, signer: string, lastValidBlockHeight: number) {
   const tx = Transaction.from(Buffer.from(signedB64, "base64"));
   if (tx.serializeMessage().toString("base64") !== expectedMessage) throw new Error("Transaction was modified");
   const signerPk = new PublicKey(signer);
@@ -192,7 +184,7 @@ export async function cosignAndSend(signedB64: string, expectedMessage: string, 
   const e = await escrow();
   const full = await e.sign(tx);
   const signature = bs58.encode(full.signature!);
-  return { signature, raw: full.serialize(), lastValidBlockHeight: tx.lastValidBlockHeight! , blockhash: tx.recentBlockhash! };
+  return { signature, raw: full.serialize(), lastValidBlockHeight: Number(lastValidBlockHeight), blockhash: tx.recentBlockhash! };
 }
 
 /** Escrow -> user USDC transfer (cashing out chips). Signature is known before broadcast. */
@@ -215,10 +207,7 @@ export async function buildPayout(to: string, amount: number) {
 export async function broadcastAndConfirm(p: { raw: Buffer | Uint8Array; signature: string; blockhash: string; lastValidBlockHeight: number }) {
   const conn = connection();
   await conn.sendRawTransaction(p.raw, { skipPreflight: false, maxRetries: 5 });
-  const res = await conn.confirmTransaction(
-    { signature: p.signature, blockhash: p.blockhash, lastValidBlockHeight: p.lastValidBlockHeight },
-    "confirmed",
-  );
+  const res = await conn.confirmTransaction({ signature: p.signature, blockhash: p.blockhash, lastValidBlockHeight: p.lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
 }
 
