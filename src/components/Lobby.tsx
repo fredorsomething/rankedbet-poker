@@ -5,6 +5,7 @@ import { useState } from "react";
 import { fmtUsd, isFree, type TableDef } from "@/lib/config";
 import { Chips, ChipsPair, FreeChipsCard } from "./FreeChips";
 import { useApp } from "./Providers";
+import { ContinuePlaying } from "./MyTables";
 import { Toast, usePoll } from "./ui";
 
 type LobbyTable = TableDef & {
@@ -49,6 +50,7 @@ export default function Lobby() {
 
   return (
     <div className="p-4 sm:p-6 max-w-[1400px] mx-auto">
+      <ContinuePlaying />
       {/* hero */}
       <section className="relative overflow-hidden panel p-6 sm:p-8 mb-6">
         <div className="absolute inset-0 bg-gradient-to-r from-violet/25 via-transparent to-gold/15 pointer-events-none" />

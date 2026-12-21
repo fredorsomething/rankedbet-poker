@@ -6,5 +6,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const def = TABLES.find((t) => t.id === id);
   if (!def) notFound();
-  return <PokerTable def={def} />;
+  return (
+    <div className="h-[calc(100dvh-94px)]">
+      <PokerTable def={def} />
+    </div>
+  );
 }

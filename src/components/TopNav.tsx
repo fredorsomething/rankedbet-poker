@@ -9,6 +9,8 @@ import { useApp } from "./Providers";
 import { spendableOf, useDeposit, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
 import { ChipIcon } from "./FreeChips";
+import { MyTablesButton } from "./MyTables";
+import { useSettings } from "./Settings";
 
 const NAV = [
   { href: "/", label: "Lobby", icon: "🃏" },
@@ -24,13 +26,16 @@ export default function TopNav() {
   const deposit = useDeposit();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
+  const { open: openSettings } = useSettings();
   const canClaim = me && (me.lastDaily !== new Date().toISOString().slice(0, 10) || me.chipsClaimable);
 
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
       <Link href="/" className="flex items-center gap-2 shrink-0">
         <span className="text-2xl">♠️</span>
-        <span className="font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]">
+        <span
+          className={`${authenticated ? "max-[480px]:hidden" : ""} font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]`}
+        >
           RANKED<span className="text-gold">BET</span>
         </span>
       </Link>
@@ -51,9 +56,18 @@ export default function TopNav() {
           );
         })}
       </nav>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          onClick={openSettings}
+          title="Settings"
+          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-xl bg-panel2 border border-line hover:border-[#3a3f58] text-[17px]"
+        >
+          ⚙️
+        </button>
         {ready && authenticated && me ? (
           <>
+            <MyTablesButton />
             <Link
               href="/rewards"
               title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables"}
@@ -63,7 +77,10 @@ export default function TopNav() {
               <span className="font-display text-lg text-white">{fmtChips(me.playChips)}</span>
               {me.chipsClaimable && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
             </Link>
-            <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-3 py-1.5 hover:border-violet/60">
+            <Link
+              href="/wallet"
+              className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-2 sm:px-3 py-1.5 hover:border-violet/60"
+            >
               <span className="text-[#2775ca] text-lg">●</span>
               <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
@@ -72,11 +89,21 @@ export default function TopNav() {
                 </span>
               )}
             </Link>
-            <button type="button" className="btn btn-green !py-1.5 !px-3 text-sm" disabled={!deposit.ready} onClick={() => deposit.ready && deposit.open()}>
-              Deposit
+            <button
+              type="button"
+              title="Deposit"
+              className="btn btn-green !py-1.5 !px-3 text-sm max-sm:!px-2.5"
+              disabled={!deposit.ready}
+              onClick={() => deposit.ready && deposit.open()}
+            >
+              <span className="sm:hidden">+</span>
+              <span className="max-sm:hidden">Deposit</span>
             </button>
             <div className="relative">
-              <button onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-2 py-1.5">
+              <button
+                onClick={() => setMenu((v) => !v)}
+                className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-1.5 sm:px-2 py-1.5"
+              >
                 <span className="text-xl">{me.avatar}</span>
                 <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />
               </button>
@@ -93,12 +120,27 @@ export default function TopNav() {
                   <Link onClick={() => setMenu(false)} href="/multi" className="block px-3 py-2 rounded-lg hover:bg-panel2">
                     ⊞ Multi-table
                   </Link>
+                  <button
+                    onClick={() => {
+                      setMenu(false);
+                      openSettings();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2"
+                  >
+                    ⚙️ Settings
+                  </button>
                   {NAV.map((n) => (
                     <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className="md:hidden block px-3 py-2 rounded-lg hover:bg-panel2">
                       {n.icon} {n.label}
                     </Link>
                   ))}
-                  <button onClick={() => { setMenu(false); void logout(); }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2 text-red-400">
+                  <button
+                    onClick={() => {
+                      setMenu(false);
+                      void logout();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2 text-red-400"
+                  >
                     ⎋ Sign out
                   </button>
                 </div>

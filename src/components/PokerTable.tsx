@@ -1,62 +1,140 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { ACTION_MS, CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
 import { evaluate } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
 import { useMyTables } from "./MyTables";
 import { ChipIcon, Chips, ChipsPair, useFreeChips } from "./FreeChips";
 import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
-import { Modal, PlayingCard, RankTag, Toast, useNow, usePoll } from "./ui";
+import { PRESETS, useSettings } from "./Settings";
+import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
 
 type Resp = { view: TableView; serverTime: number };
+type Seat = NonNullable<TableView["seats"][number]>;
+type CardSize = keyof typeof CARD_DIMS;
+/** page: /table/[id]. multi: the big table in the multi-table view. tile: one table in the multi-table grid. */
+export type Variant = "page" | "multi" | "tile";
 
-/** The table's currency, so every amount on screen renders as USDC or as free chips. */
-const CurrencyCtx = createContext<Currency>("usdc");
+/** How amounts render at this table: its currency, or big blinds if the player prefers. */
+const UnitCtx = createContext<{ currency: Currency; bb: number; inBB: boolean }>({ currency: "usdc", bb: 1, inBB: false });
+
+const fmtBB = (v: number, bb: number) => `${+(v / bb).toFixed(v % bb === 0 ? 0 : 1)} BB`;
 
 function Money({ v, className = "" }: { v: number; className?: string }) {
-  return useContext(CurrencyCtx) === "chips" ? <Chips v={v} className={className} /> : <span className={className}>{fmtUsd(v)}</span>;
+  const u = useContext(UnitCtx);
+  if (u.inBB) return <span className={className}>{fmtBB(v, u.bb)}</span>;
+  return u.currency === "chips" ? <Chips v={v} className={className} /> : <span className={className}>{fmtUsd(v)}</span>;
 }
 
-const POS6 = [
-  { x: 50, y: 98 },
-  { x: 7, y: 74 },
-  { x: 7, y: 24 },
-  { x: 50, y: 1 },
-  { x: 93, y: 24 },
-  { x: 93, y: 74 },
-];
-// compact tables are narrow, so side seats sit on the rail edge instead of over the felt
-const POS6_COMPACT = POS6.map((p) => ({ ...p, x: p.x < 50 ? 0 : p.x > 50 ? 100 : 50 }));
-const POS2 = [
-  { x: 50, y: 98 },
-  { x: 50, y: 1 },
-];
+/* ---------- geometry: seats around a pill-shaped table that fills the space it's given ---------- */
 
-/** One poker table. `compact` is the smaller version used side by side in the multi-table view. */
-export default function PokerTable({ def, compact = false, onClose }: { def: TableDef; compact?: boolean; onClose?: () => void }) {
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Seat angles in degrees, clockwise from the bottom (you). */
+function anglesFor(n: number, portrait: boolean) {
+  if (n === 2) return [90, 270];
+  if (n === 6) return portrait ? [90, 145, 215, 270, 325, 35] : [90, 150, 210, 270, 330, 30];
+  return Array.from({ length: n }, (_, k) => 90 + (360 / n) * k);
+}
+
+/** Distance from the centre to the edge of a stadium (pill) with half-sizes a × b, along angle `deg`. */
+function stadiumPoint(deg: number, a: number, b: number) {
+  const dx = Math.cos((deg * Math.PI) / 180);
+  const dy = Math.sin((deg * Math.PI) / 180);
+  // rotate so the straight edges run horizontally
+  const [ux, uy, A, B] = a >= b ? [dx, dy, a, b] : [dy, dx, b, a];
+  const flat = A - B;
+  let t: number;
+  const tFlat = Math.abs(uy) > 1e-6 ? B / Math.abs(uy) : Infinity;
+  if (Math.abs(tFlat * ux) <= flat) t = tFlat;
+  else {
+    const c = Math.sign(ux) * flat; // centre of the rounded end
+    const dc = ux * c;
+    t = dc + Math.sqrt(dc * dc - c * c + B * B);
+  }
+  return { x: t * dx, y: t * dy };
+}
+
+function layout(w: number, h: number, n: number, tile: boolean) {
+  const portrait = h > w * 1.05;
+  const s = clamp(portrait ? Math.min(w / 520, h / 700) : Math.min(w / 900, h / 520), 0.6, tile ? 0.95 : 1.15);
+  const top = 60 * s; // room for the top seat's cards
+  const bottom = 40 * s;
+  let rx = w / 2 - 70 * s; // half a seat box, so side seats stay on screen
+  let ry = (h - top - bottom) / 2;
+  if (portrait) {
+    ry = Math.min(ry, rx * 1.45);
+    rx = Math.min(rx, ry / 1.05);
+  } else {
+    rx = Math.min(rx, ry * 2.3);
+    ry = Math.min(ry, rx / 1.55);
+  }
+  const cx = w / 2;
+  const cy = top + (h - top - bottom) / 2;
+  const seats = anglesFor(n, portrait).map((a) => {
+    const p = stadiumPoint(a, rx, ry);
+    return { x: cx + p.x, y: cy + p.y };
+  });
+  return { portrait, s, rx, ry, cx, cy, seats };
+}
+
+/* ---------- sound ---------- */
+
+let audio: AudioContext | null = null;
+function turnBeep() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+    const t = audio.currentTime;
+    [784, 1047].forEach((f, i) => {
+      const o = audio!.createOscillator();
+      const g = audio!.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      const at = t + i * 0.13;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.16, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+      o.connect(g).connect(audio!.destination);
+      o.start(at);
+      o.stop(at + 0.3);
+    });
+  } catch {}
+}
+
+/* ---------- the table ---------- */
+
+export default function PokerTable({ def, variant = "page", onClose }: { def: TableDef; variant?: Variant; onClose?: () => void }) {
+  const tile = variant === "tile";
   const myTables = useMyTables();
   const { rememberTable } = myTables;
   useEffect(() => {
-    if (!compact) rememberTable(def.id); // powers the "Back to <table>" link in the dock
-  }, [compact, def.id, rememberTable]);
+    if (!tile) rememberTable(def.id); // powers "Rejoin" in the lobby and the My tables menu
+  }, [tile, def.id, rememberTable]);
   const { api, me, authenticated, login, refreshMe } = useApp();
+  const { settings, open: openSettings } = useSettings();
   const free = isFree(def);
   const { info, refresh: refreshWallet } = useWallet();
   const sign = useSigner();
   const [view, setView] = useState<TableView | null>(null);
   const [offset, setOffset] = useState(0);
+  // what was on the table when we first loaded it, so we don't animate cards that were already out
+  const [base, setBase] = useState<{ hand: number; board: number; done: boolean } | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: "error" | "ok" } | null>(null);
   const [buyinSeat, setBuyinSeat] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showLog, setShowLog] = useState(false);
+  const [stageRef, size] = useSize<HTMLDivElement>();
   const now = useNow(200);
 
   const load = useCallback(async () => {
     const r = await api<Resp>(`/api/tables/${def.id}`);
     setOffset(r.serverTime - Date.now());
     setView(r.view);
+    setBase((b) => b ?? { hand: r.view.handNo, board: r.view.board.length, done: r.view.phase === "complete" });
   }, [api, def.id]);
   usePoll(load, 1000, [authenticated, me?.id]);
 
@@ -144,12 +222,11 @@ export default function PokerTable({ def, compact = false, onClose }: { def: Tab
   }
 
   const n = def.maxSeats;
-  const pos = n === 2 ? POS2 : compact ? POS6_COMPACT : POS6;
   const mySeat = view?.mySeat ?? -1;
   const rot = mySeat >= 0 ? mySeat : 0;
   const me_ = mySeat >= 0 ? view?.seats[mySeat] : null;
   const myTurn = !!view?.legal;
-  const deadlineLeft = view?.deadline ? Math.max(0, view.deadline - (now + offset)) : 0;
+  const msLeft = view?.deadline ? Math.max(0, view.deadline - (now + offset)) : 0;
 
   const myHole = me_?.hole;
   const board = view?.board;
@@ -159,168 +236,248 @@ export default function PokerTable({ def, compact = false, onClose }: { def: Tab
     if (cards.length < 5) return myHole[0][0] === myHole[1][0] ? "Pocket pair" : null;
     return evaluate(cards).name;
   }, [myHole, board]);
+  const handLabel = settings.handStrength && me_ && !me_.folded ? myHand : null;
+
+  // a beep and a tab-title nudge when it becomes your turn
+  useEffect(() => {
+    if (myTurn && settings.turnSound) turnBeep();
+  }, [myTurn, settings.turnSound]);
+  useEffect(() => {
+    if (tile || !myTurn) return;
+    const prev = document.title;
+    document.title = `🟡 Your turn · ${def.name}`;
+    return () => {
+      document.title = prev;
+    };
+  }, [tile, myTurn, def.name]);
 
   const winnerSeats = new Set((view?.phase === "complete" ? view.winners : []).map((w) => w.seat));
+  const L = size.w > 0 && size.h > 0 ? layout(size.w, size.h, n, tile) : null;
+  const anim = settings.animations;
+  const dealAnim = anim && !!base && !!view && view.handNo !== base.hand;
+  const revealAnim = anim && !!base && !!view && !(view.handNo === base.hand && base.done);
+
+  // deal order: the n-th player in the hand (going round from you) gets their cards n × 70ms later
+  const dealRank = new Map<number, number>();
+  if (view) {
+    let r = 0;
+    for (let k = 0; k < n; k++) {
+      const i = (rot + k) % n;
+      if (view.seats[i]?.hole) dealRank.set(i, r++);
+    }
+  }
+  const inHandCount = dealRank.size;
+
+  const leaveBtn = me_ && (
+    <button
+      className={`btn btn-red whitespace-nowrap ${tile ? "!py-0.5 !px-2 text-xs" : "!py-1 !px-2.5 text-xs sm:text-sm"}`}
+      disabled={busy || me_.leaving}
+      onClick={leaveTable}
+      title={free ? "Leave the table; your chips go back to your chip balance" : "Leave the table; your stack goes back to your wallet"}
+    >
+      {me_.leaving ? (
+        "Leaving…"
+      ) : (
+        <>
+          {free ? "Leave" : "Cash out"}{" "}
+          <span className={tile ? "hidden" : ""}>
+            <UnitCtx.Provider value={{ currency: def.currency, bb: def.bb, inBB: false }}>
+              <Money v={me_.stack} />
+            </UnitCtx.Provider>
+          </span>
+        </>
+      )}
+    </button>
+  );
+
+  const blinds = free ? <ChipsPair a={def.sb} b={def.bb} /> : `${fmtUsd(def.sb)}/${fmtUsd(def.bb)}`;
 
   return (
-    <CurrencyCtx.Provider value={def.currency}>
+    <UnitCtx.Provider value={{ currency: def.currency, bb: def.bb, inBB: settings.units === "bb" }}>
       <div
         className={
-          compact
-            ? `panel p-3 transition-colors ${myTurn ? "!border-gold shadow-[0_0_0_1px_#ffb800,0_0_28px_rgba(255,184,0,.25)]" : ""}`
-            : "p-3 sm:p-5 max-lg:pb-20 max-w-[1300px] mx-auto"
+          tile
+            ? `panel h-full min-h-0 flex flex-col overflow-hidden transition-[border-color,box-shadow] ${myTurn ? "!border-gold shadow-[0_0_0_1px_#ffb800,0_0_24px_rgba(255,184,0,.3)]" : ""}`
+            : "h-full min-h-0 flex flex-col"
         }
       >
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          {compact ? (
-            onClose && (
-              <button className="btn btn-dark !py-1 !px-2.5 text-sm" onClick={onClose} title="Remove from this view">
-                ✕
-              </button>
-            )
-          ) : (
-            <Link href="/" className="btn btn-dark !py-1.5 !px-3 text-sm">
-              ← Lobby
+        {/* header */}
+        {tile ? (
+          <div className="flex items-center gap-2 px-2.5 h-9 shrink-0 border-b border-line/60">
+            <Link href={`/table/${def.id}`} className="font-display text-[15px] leading-none hover:text-gold truncate" title="Open the full table">
+              {def.name}
             </Link>
-          )}
-          <div>
-            {compact ? (
-              <Link href={`/table/${def.id}`} className="font-display text-lg leading-none hover:text-gold" title="Open full table">
-                {def.name} ↗
-              </Link>
-            ) : (
-              <div className="font-display text-2xl leading-none">{def.name}</div>
-            )}
-            <div className="text-muted text-xs mt-1">
-              NLHE ·{" "}
-              {free ? (
-                <>
-                  <ChipsPair a={def.sb} b={def.bb} /> · Buy-in <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" /> ·{" "}
-                </>
-              ) : (
-                <>
-                  {fmtUsd(def.sb)}/{fmtUsd(def.bb)} · Buy-in {fmtUsd(def.minBuyin)}–{fmtUsd(def.maxBuyin)} ·{" "}
-                </>
+            <span className="text-[11px] text-muted whitespace-nowrap max-sm:hidden">{blinds}</span>
+            <div className="ml-auto flex items-center gap-1">
+              {leaveBtn}
+              {onClose && (
+                <button className="icon-btn !h-6 !min-w-6 !px-1.5 text-xs" onClick={onClose} title="Remove from this view">
+                  ✕
+                </button>
               )}
-              {free ? "free chips, no cash value" : "0% rake"}
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
-            {!compact && (
-              <Link href="/multi" className="btn btn-dark !py-1.5 !px-3 text-sm" title="Play several tables side by side">
-                ⊞ Multi-table
+        ) : (
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 h-11 shrink-0 border-b border-line/60">
+            {variant === "page" && (
+              <Link href="/" className="icon-btn" title="Back to the lobby">
+                ←<span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
               </Link>
             )}
-            {me_ && me_.status === "sitout" && (
-              <button className="btn btn-green !py-1.5 text-sm" onClick={() => sitout(false)}>
-                I&apos;m back
-              </button>
-            )}
-            {me_ && me_.status === "active" && (
-              <button className="btn btn-dark !py-1.5 text-sm" onClick={() => sitout(true)}>
-                Sit out
-              </button>
-            )}
-            {me_ && (
-              <button className="btn btn-red !py-1.5 text-sm" disabled={busy || me_.leaving} onClick={leaveTable}>
-                {me_.leaving ? (
-                  "Leaving after hand…"
-                ) : free ? (
-                  <>
-                    Leave with <Money v={me_.stack} />
-                  </>
-                ) : (
-                  `Cash out ${fmtUsd(me_.stack)}`
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className={compact ? "" : "grid xl:grid-cols-[1fr_280px] gap-4"}>
-          <div>
-            {/* table */}
-            <div
-              className={`relative aspect-[4/3] sm:aspect-[2.1/1] ${compact ? "max-h-[340px] mx-12 sm:mx-16 mt-12 mb-16" : "max-h-[540px] mx-10 sm:mx-auto mt-14 mb-20"}`}
-            >
-              <div className="felt absolute inset-[9%_9%] rounded-[999px]" />
-              <div className="absolute inset-[9%_9%] rounded-[999px] flex flex-col items-center justify-center gap-2">
-                <div className="font-display text-white/10 text-3xl sm:text-5xl tracking-widest select-none absolute">RANKEDBET</div>
-                {view && view.pot > 0 && (
-                  <div className="relative bg-black/40 rounded-full px-4 py-1 font-display text-gold text-lg pop">
-                    Pot <Money v={view.pot} />
-                  </div>
-                )}
-                <div className="relative flex gap-1.5 sm:gap-2 min-h-[66px]">
-                  {view?.board.map((c, i) => (
-                    <PlayingCard key={`${view.handNo}-${i}`} card={c} size={compact ? "sm" : "md"} />
-                  ))}
-                </div>
-                {view?.phase === "complete" && view.winners.length > 0 && (
-                  <div className="relative bg-black/50 rounded-xl px-4 py-1.5 text-center pop">
-                    {view.winners.map((w) => (
-                      <div key={w.seat} className="font-display text-win">
-                        {w.username} wins <Money v={w.amount} />
-                        {w.hand && <span className="text-white/80 font-sans text-sm"> · {w.hand}</span>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {view?.phase === "waiting" && (
-                  <div className="relative text-white/70 text-sm font-semibold">
-                    {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Next hand starting…"}
-                  </div>
-                )}
+            <div className="min-w-0">
+              <div className="font-display text-[17px] sm:text-xl leading-none truncate">{def.name}</div>
+              <div className="text-muted text-[11px] mt-0.5 truncate">
+                NLHE · {blinds}
+                <span className="max-md:hidden">
+                  {" "}
+                  · Buy-in{" "}
+                  {free ? (
+                    <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" />
+                  ) : (
+                    <>
+                      {fmtUsd(def.minBuyin)}–{fmtUsd(def.maxBuyin)}
+                    </>
+                  )}{" "}
+                  · {free ? "free chips, no cash value" : "0% rake"}
+                </span>
               </div>
+            </div>
+            <div className="ml-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <button className="icon-btn xl:hidden" onClick={() => setShowLog(true)} title="Hand log and fairness">
+                📜
+              </button>
+              <button className="icon-btn" onClick={openSettings} title="Settings">
+                ⚙️
+              </button>
+              <button className="icon-btn" onClick={() => window.dispatchEvent(new Event("rb:toggleChat"))} title="Chat">
+                💬
+              </button>
+              {variant === "page" && (
+                <Link href="/multi" className="icon-btn max-sm:hidden" title="Multi-table: play several tables at once">
+                  ⊞
+                </Link>
+              )}
+              {leaveBtn}
+            </div>
+          </div>
+        )}
 
-              {/* seats */}
-              {Array.from({ length: n }).map((_, k) => {
-                const i = (rot + k) % n;
-                const p = pos[k];
-                const s = view?.seats[i];
-                const isTurn = view?.toAct === i;
-                const betPos = { x: p.x + (50 - p.x) * 0.36, y: p.y + (50 - p.y) * 0.42 };
-                return (
-                  <div key={i}>
-                    <div
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 ${compact ? "scale-[.78] max-sm:scale-[.7]" : "max-sm:scale-[.7]"}`}
-                      style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                    >
-                      {s ? (
-                        <SeatBox
-                          s={s}
-                          isTurn={isTurn}
-                          isMe={i === mySeat}
-                          isWinner={winnerSeats.has(i)}
-                          dealer={view?.button === i && view.phase !== "waiting"}
-                          timerPct={isTurn ? deadlineLeft / 20000 : 0}
-                        />
-                      ) : mySeat < 0 ? (
-                        <button
-                          className="w-[92px] h-[60px] rounded-2xl border-2 border-dashed border-white/20 bg-black/30 text-white/70 font-display hover:border-gold hover:text-gold transition"
-                          onClick={() => (authenticated ? (me?.username ? setBuyinSeat(i) : null) : login())}
-                        >
-                          SIT
-                        </button>
-                      ) : (
-                        <div className="w-[70px] h-[44px] rounded-2xl border border-white/10 bg-black/20" />
+        <div className="flex-1 min-h-0 flex">
+          <div className="flex-1 min-w-0 flex flex-col">
+            {/* the table */}
+            <div ref={stageRef} className="flex-1 min-h-0 relative overflow-hidden">
+              {L && (
+                <>
+                  <div className="felt absolute rounded-[999px]" style={{ left: L.cx - L.rx, top: L.cy - L.ry, width: L.rx * 2, height: L.ry * 2 }} />
+                  <div
+                    className={`absolute font-display text-white/[.06] ${tile ? "hidden" : ""} tracking-widest select-none pointer-events-none whitespace-nowrap`}
+                    style={{ left: L.cx, top: L.cy + 60 * L.s, transform: "translate(-50%,-50%)", fontSize: Math.min(L.rx * 0.22, 48) }}
+                  >
+                    RANKEDBET
+                  </div>
+
+                  {/* pot, board, result */}
+                  <div
+                    className="absolute flex flex-col items-center gap-1.5"
+                    style={{ left: L.cx, top: L.cy, transform: `translate(-50%,-50%) scale(${L.s})` }}
+                  >
+                    <div className="h-7 flex items-center">
+                      {view && view.pot > 0 && (
+                        <div className="bg-black/45 rounded-full px-3.5 py-0.5 font-display text-gold text-[17px] whitespace-nowrap">
+                          Pot <Money v={view.pot} />
+                        </div>
                       )}
                     </div>
-                    {s && s.bet > 0 && (
-                      <div className="absolute -translate-x-1/2 -translate-y-1/2 z-[5] pop" style={{ left: `${betPos.x}%`, top: `${betPos.y}%` }}>
-                        <div className="flex items-center gap-1 bg-black/55 rounded-full pl-1 pr-2.5 py-0.5">
-                          {free ? <ChipIcon className="text-base" /> : <span className="w-4 h-4 rounded-full bg-gold border-2 border-dashed border-white/70" />}
-                          <span className="font-display text-sm text-white">{free ? fmtChips(s.bet) : fmtUsd(s.bet)}</span>
+                    <div className="flex gap-1.5 h-[66px]">
+                      {Array.from({ length: 5 }).map((_, j) => {
+                        const c = view?.board[j];
+                        if (!c || !view) return <div key={j} className="w-12 h-[66px] rounded-lg border border-white/[.07] bg-black/10" />;
+                        const fresh = anim && !!base && !(view.handNo === base.hand && j < base.board);
+                        return <FlipCard key={`${view.handNo}-${j}`} card={c} size="md" flip={fresh} delay={j < 3 ? j * 0.13 : 0} />;
+                      })}
+                    </div>
+                    <div className="h-7 relative w-full flex justify-center">
+                      {view?.phase === "complete" && view.winners.length > 0 && (
+                        <div className="absolute top-0 bg-black/60 rounded-xl px-3.5 py-1 text-center pop whitespace-nowrap">
+                          {view.winners.map((w) => (
+                            <div key={w.seat} className="font-display text-win text-[15px] leading-tight">
+                              {w.username} wins <Money v={w.amount} />
+                              {w.hand && <span className="text-white/80 font-sans text-xs"> · {w.hand}</span>}
+                            </div>
+                          ))}
                         </div>
-                      </div>
-                    )}
+                      )}
+                      {view?.phase === "waiting" && (
+                        <div className="absolute top-1 text-white/70 text-sm font-semibold whitespace-nowrap">
+                          {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Next hand starting…"}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                );
-              })}
+
+                  {/* seats and bets */}
+                  {Array.from({ length: n }).map((_, k) => {
+                    const i = (rot + k) % n;
+                    const p = L.seats[k];
+                    const s = view?.seats[i];
+                    const isMe = i === mySeat;
+                    const upper = p.y < L.cy - 1;
+                    // bets sit between the seat and the middle; yours goes beside your cards
+                    const bet =
+                      k === 0
+                        ? { x: p.x + 100 * L.s, y: p.y - 30 * L.s }
+                        : { x: p.x + (L.cx - p.x) * (upper ? 0.34 : 0.38), y: p.y + (L.cy - p.y) * (upper ? 0.34 : 0.38) };
+                    const rank = dealRank.get(i) ?? 0;
+                    return (
+                      <div key={i}>
+                        <div className="absolute z-10 w-[132px] h-[46px]" style={{ left: p.x, top: p.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
+                          {s ? (
+                            <SeatView
+                              s={s}
+                              handNo={view!.handNo}
+                              isTurn={view?.toAct === i}
+                              isMe={isMe}
+                              isWinner={winnerSeats.has(i)}
+                              dealer={view?.button === i && view.phase !== "waiting"}
+                              timerPct={view?.toAct === i ? msLeft / ACTION_MS : 0}
+                              cardSize={isMe ? (tile ? "md" : "lg") : "sm"}
+                              deal={dealAnim ? { dx: (L.cx - p.x) / L.s, dy: (L.cy - p.y) / L.s + 50, rank, count: inHandCount } : null}
+                              reveal={revealAnim}
+                            />
+                          ) : mySeat < 0 ? (
+                            <button
+                              className="absolute inset-0 rounded-xl border-2 border-dashed border-white/25 bg-black/35 text-white/75 font-display text-lg hover:border-gold hover:text-gold transition"
+                              onClick={() => (authenticated ? (me?.username ? setBuyinSeat(i) : null) : login())}
+                            >
+                              SIT
+                            </button>
+                          ) : (
+                            <div className="absolute inset-x-5 inset-y-2 rounded-xl border border-white/10 bg-black/20" />
+                          )}
+                        </div>
+                        {s && s.bet > 0 && (
+                          <div className="absolute z-[5] pop" style={{ left: bet.x, top: bet.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
+                            <div className="flex items-center gap-1 bg-black/60 rounded-full pl-1 pr-2 py-0.5 whitespace-nowrap">
+                              {free ? (
+                                <ChipIcon className="text-[15px]" />
+                              ) : (
+                                <span className="w-3.5 h-3.5 rounded-full bg-gold border-2 border-dashed border-white/70" />
+                              )}
+                              <span className="font-display text-[13px] text-white">
+                                {settings.units === "bb" ? fmtBB(s.bet, def.bb) : free ? fmtChips(s.bet) : fmtUsd(s.bet)}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
             </div>
 
-            {/* action bar */}
-            <div className="mt-6">
+            {/* controls: fixed height so the table doesn't jump when it's your turn */}
+            <div className={`shrink-0 ${!me_ && !myTurn ? "h-auto" : tile ? "h-[104px]" : "h-[132px]"} ${tile ? "p-1.5 pt-0" : "px-2 pb-2 sm:px-4 sm:pb-3"}`}>
               {myTurn && view?.legal ? (
                 <ActionBar
                   key={`${view.handNo}-${view.phase}-${view.currentBet}`}
@@ -328,104 +485,166 @@ export default function PokerTable({ def, compact = false, onClose }: { def: Tab
                   bb={def.bb}
                   busy={busy}
                   onAct={doAction}
-                  secondsLeft={Math.ceil(deadlineLeft / 1000)}
-                  hand={myHand}
-                  compact={compact}
+                  msLeft={msLeft}
+                  hand={handLabel}
+                  tile={tile}
                 />
               ) : (
-                <div className={`panel flex flex-wrap items-center gap-3 ${compact ? "px-4 py-3 min-h-[60px] text-sm" : "px-5 py-4 min-h-[76px]"}`}>
+                <div className={`panel h-full flex items-center gap-2 ${tile ? "px-2.5 py-1.5 text-xs" : "px-3 sm:px-4 py-2.5 text-sm"}`}>
                   {me_ ? (
                     <>
-                      <div className="text-muted">
-                        {me_.status === "sitout"
-                          ? "You're sitting out. Click “I'm back” to be dealt in."
-                          : me_.inHand && !me_.folded
-                            ? "Waiting for your turn…"
-                            : "Waiting for the next hand…"}
+                      <div className="min-w-0">
+                        <div className="text-muted leading-snug">
+                          {me_.status === "sitout"
+                            ? "You're sitting out."
+                            : me_.status === "reserved"
+                              ? "Buying in…"
+                              : me_.inHand && !me_.folded
+                                ? "Waiting for your turn…"
+                                : "Waiting for the next hand…"}
+                        </div>
+                        {handLabel && <div className={`font-display text-gold ${tile ? "text-sm" : "text-lg"} leading-tight truncate`}>{handLabel}</div>}
                       </div>
-                      {myHand && <div className="ml-auto font-display text-gold">{myHand}</div>}
+                      <div className="ml-auto shrink-0">
+                        {me_.status === "sitout" && (
+                          <button
+                            className={`btn btn-green whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
+                            onClick={() => sitout(false)}
+                          >
+                            I&apos;m back
+                          </button>
+                        )}
+                        {me_.status === "active" && (
+                          <button
+                            className={`btn btn-dark whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
+                            onClick={() => sitout(true)}
+                          >
+                            Sit out
+                          </button>
+                        )}
+                      </div>
                     </>
                   ) : authenticated ? (
-                    free ? (
-                      <div className="text-muted">
-                        Pick an open <b className="text-white">SIT</b> spot to buy in. You have{" "}
-                        <b className="text-white">
-                          <Chips v={me?.playChips ?? 0} />
-                        </b>{" "}
-                        free chips. <ClaimLink onResult={(msg, kind) => setToast({ msg, kind })} />
-                      </div>
-                    ) : (
-                      <div className="text-muted">
-                        Pick an open <b className="text-white">SIT</b> spot to buy in. You have{" "}
-                        <b className="text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</b> USDC in your wallet.{" "}
-                        <DepositLink className="text-gold hover:underline">Deposit →</DepositLink>
-                      </div>
-                    )
+                    <div className="text-muted leading-snug">
+                      Pick an open <b className="text-white">SIT</b> spot to buy in.{" "}
+                      {free ? (
+                        <>
+                          You have{" "}
+                          <b className="text-white">
+                            <Chips v={me?.playChips ?? 0} />
+                          </b>{" "}
+                          free chips. <ClaimLink onResult={(msg, kind) => setToast({ msg, kind })} />
+                        </>
+                      ) : (
+                        <>
+                          You have <b className="text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</b> USDC.{" "}
+                          <DepositLink className="text-gold hover:underline">Deposit →</DepositLink>
+                        </>
+                      )}
+                    </div>
                   ) : (
-                    <div className="flex items-center gap-3">
-                      <span className="text-muted">You&apos;re spectating.</span>
-                      <button className="btn btn-violet !py-1.5 text-sm" onClick={login}>
+                    <>
+                      <span className="text-muted">You&apos;re watching.</span>
+                      <button className={`btn btn-violet ml-auto whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`} onClick={login}>
                         Sign in to play
                       </button>
-                    </div>
+                    </>
                   )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* side panel */}
-          <div className={compact ? "hidden" : "space-y-4"}>
-            <div className="panel p-4">
-              <div className="font-display text-lg mb-2">Hand log</div>
-              <div className="space-y-1 text-[13px] text-[#b9bcd3] max-h-[260px] overflow-y-auto no-scrollbar">
-                {view?.log
-                  .slice()
-                  .reverse()
-                  .map((l, i) => (
-                    <div key={i} className={i === 0 ? "text-white" : ""}>
-                      {l}
-                    </div>
-                  ))}
-                {!view?.log.length && <div className="text-muted">Nothing yet.</div>}
-              </div>
-            </div>
-            <div className="panel p-4 text-[12px] text-muted space-y-2">
-              <div className="font-display text-lg text-white">Provably fair</div>
-              {view?.seedHash && (
-                <div>
-                  Hand #{view.handNo} commitment:
-                  <div className="font-mono break-all text-[#b9bcd3]">{view.seedHash}</div>
-                </div>
-              )}
-              {view?.lastHand && (
-                <div>
-                  Hand #{view.lastHand.handNo} seed revealed:
-                  <div className="font-mono break-all text-[#b9bcd3]">{view.lastHand.seed}</div>
-                </div>
-              )}
-              <Link href={`/fairness?table=${def.id}`} className="text-gold hover:underline">
-                Verify hands →
-              </Link>
-            </div>
-          </div>
+          {/* hand log and fairness: a side column on wide screens, a popup otherwise */}
+          {!tile && (
+            <aside className="hidden xl:flex flex-col w-[260px] shrink-0 gap-3 py-3 pr-4">
+              <HandLog view={view} defId={def.id} />
+            </aside>
+          )}
         </div>
 
-        <BuyInModal
-          open={buyinSeat !== null}
-          def={def}
-          balance={free ? (me?.playChips ?? 0) : spendableOf(info)}
-          busy={busy}
-          onClose={() => !busy && setBuyinSeat(null)}
-          onConfirm={(amt) => buyinSeat !== null && buyIn(buyinSeat, amt)}
-        />
+        <Modal open={showLog} onClose={() => setShowLog(false)} title="Hand log">
+          <div className="space-y-3">
+            <HandLog view={view} defId={def.id} />
+            <button className="btn btn-dark w-full" onClick={() => setShowLog(false)}>
+              Close
+            </button>
+          </div>
+        </Modal>
+
+        <UnitCtx.Provider value={{ currency: def.currency, bb: def.bb, inBB: false }}>
+          <BuyInModal
+            open={buyinSeat !== null}
+            def={def}
+            balance={free ? (me?.playChips ?? 0) : spendableOf(info)}
+            busy={busy}
+            onClose={() => !busy && setBuyinSeat(null)}
+            onConfirm={(amt) => buyinSeat !== null && buyIn(buyinSeat, amt)}
+          />
+        </UnitCtx.Provider>
         <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
       </div>
-    </CurrencyCtx.Provider>
+    </UnitCtx.Provider>
   );
 }
 
-/** Inline "Claim 1,000 free chips →" link, or when it's next available. */
+function HandLog({ view, defId }: { view: TableView | null; defId: string }) {
+  return (
+    <>
+      <div className="panel p-3 flex-1 min-h-0 flex flex-col">
+        <div className="font-display text-base mb-1.5">Hand log</div>
+        <div className="space-y-1 text-[12.5px] text-[#b9bcd3] overflow-y-auto no-scrollbar max-h-[50dvh] xl:max-h-none flex-1 min-h-0">
+          {view?.log
+            .slice()
+            .reverse()
+            .map((l, i) => (
+              <div key={i} className={i === 0 ? "text-white" : ""}>
+                {l}
+              </div>
+            ))}
+          {!view?.log.length && <div className="text-muted">Nothing yet.</div>}
+        </div>
+      </div>
+      <div className="panel p-3 text-[11px] text-muted space-y-1.5 shrink-0">
+        <div className="font-display text-base text-white">Provably fair</div>
+        {view?.seedHash && (
+          <div>
+            Hand #{view.handNo} commitment:
+            <div className="font-mono break-all text-[#b9bcd3] line-clamp-2">{view.seedHash}</div>
+          </div>
+        )}
+        {view?.lastHand && (
+          <div>
+            Hand #{view.lastHand.handNo} seed:
+            <div className="font-mono break-all text-[#b9bcd3] line-clamp-2">{view.lastHand.seed}</div>
+          </div>
+        )}
+        <Link href={`/fairness?table=${defId}`} className="text-gold hover:underline">
+          Verify hands →
+        </Link>
+      </div>
+    </>
+  );
+}
+
+/** A card that can turn over from its back to its face when it appears. */
+function FlipCard({ card, size, flip, delay = 0, dim = false }: { card: string; size: CardSize; flip: boolean; delay?: number; dim?: boolean }) {
+  if (!flip || card === "??") return <PlayingCard card={card} size={size} dim={dim} />;
+  return (
+    <div className={`flip ${CARD_DIMS[size]}`}>
+      <div className="flip-inner" style={{ "--delay": `${delay}s` } as CSSProperties}>
+        <div className="flip-face">
+          <PlayingCard card={card} size={size} dim={dim} />
+        </div>
+        <div className="flip-face flip-back">
+          <PlayingCard card="??" size={size} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Inline "Claim today's free chips →" link, or when it's next available. */
 function ClaimLink({ onResult }: { onResult: (msg: string, kind: "ok" | "error") => void }) {
   const { claimable, claim, busy } = useFreeChips();
   if (!claimable) return <span>More free chips at midnight UTC.</span>;
@@ -447,66 +666,122 @@ function ClaimLink({ onResult }: { onResult: (msg: string, kind: "ok" | "error")
   );
 }
 
-function SeatBox({
+function SeatView({
   s,
+  handNo,
   isTurn,
   isMe,
   isWinner,
   dealer,
   timerPct,
+  cardSize,
+  deal,
+  reveal,
 }: {
-  s: NonNullable<TableView["seats"][number]>;
+  s: Seat;
+  handNo: number;
   isTurn: boolean;
   isMe: boolean;
   isWinner: boolean;
   dealer: boolean;
   timerPct: number;
+  cardSize: CardSize;
+  /** fly the cards in from the middle: offset to the middle, and this seat's place in the deal */
+  deal: { dx: number; dy: number; rank: number; count: number } | null;
+  reveal: boolean;
 }) {
-  const faded = s.folded || s.status !== "active";
+  const faded = (s.folded || s.status !== "active") && !isWinner;
+  const showCards = s.hole && (!s.folded || isMe);
+  const tag =
+    s.status === "sitout"
+      ? s.sitoutReason === "disconnect"
+        ? "away"
+        : "sitting out"
+      : s.status === "reserved"
+        ? "buying in…"
+        : s.leaving
+          ? "leaving"
+          : s.lastAction;
   return (
-    <div className={`relative flex flex-col items-center ${faded && !isWinner ? "opacity-55" : ""}`}>
-      {/* cards */}
-      <div className="flex -space-x-3 mb-[-14px] z-0 h-[52px] items-end">
-        {s.hole && !s.folded && s.hole.map((c, j) => <PlayingCard key={j} card={c} size="sm" className={j === 1 ? "rotate-6" : "-rotate-6"} />)}
-        {s.status === "reserved" && <div className="text-[10px] text-white/70 bg-black/50 rounded px-1.5 py-0.5 mb-4">buying in…</div>}
-      </div>
-      <div
-        className={`relative z-10 min-w-[118px] rounded-2xl px-3 py-1.5 border-2 text-center bg-[#12131d] ${
-          isWinner ? "border-win shadow-[0_0_24px_rgba(34,197,94,.6)]" : isTurn ? "border-gold turn-ring" : isMe ? "border-violet/70" : "border-[#2c2f45]"
-        }`}
-      >
-        <div className="flex items-center justify-center gap-1.5">
-          <span className="text-lg leading-none">{s.avatar}</span>
-          <span className="font-semibold text-[13px] truncate max-w-[84px]">{s.username}</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 mt-0.5">
-          <RankTag level={s.level} size="xs" />
-          <span className="font-display text-gold text-[15px]">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</span>
-        </div>
-        {isTurn && (
-          <div className="absolute left-2 right-2 -bottom-[5px] h-[4px] rounded-full bg-black/60 overflow-hidden">
-            <div className="h-full bg-gold transition-[width] duration-200" style={{ width: `${Math.min(100, timerPct * 100)}%` }} />
-          </div>
-        )}
-        {dealer && (
-          <span className="absolute -right-3 -top-2 w-6 h-6 rounded-full bg-white text-black font-display text-xs flex items-center justify-center shadow">
-            D
-          </span>
-        )}
-      </div>
-      {(s.lastAction || s.status !== "active") && (
-        <div className="mt-1 text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-black/60 text-white/85">
-          {s.status === "sitout"
-            ? s.sitoutReason === "disconnect"
-              ? "away"
-              : "sitting out"
-            : s.status === "reserved"
-              ? ""
-              : s.leaving
-                ? "leaving"
-                : s.lastAction}
+    <>
+      {showCards && (
+        <div
+          className={`absolute left-1/2 -translate-x-1/2 flex ${isMe ? (cardSize === "lg" ? "bottom-[30px] -space-x-5" : "bottom-[28px] -space-x-4") : "bottom-[30px] -space-x-4"} ${s.folded ? "opacity-40" : ""}`}
+        >
+          {s.hole!.map((c, j) => {
+            const delay = deal ? (j * deal.count + deal.rank) * 0.07 : 0;
+            return (
+              <div key={`${handNo}-${j}`} className={j === 0 ? "-rotate-[7deg]" : "rotate-[7deg] translate-y-[2px]"}>
+                <div
+                  className={deal ? "deal-in" : ""}
+                  style={deal ? ({ "--dx": `${deal.dx}px`, "--dy": `${deal.dy}px`, "--delay": `${delay}s` } as CSSProperties) : undefined}
+                >
+                  {/* your cards turn over once dealt; others turn over when shown at showdown */}
+                  <FlipCard
+                    key={c === "??" ? "back" : "face"}
+                    card={c}
+                    size={cardSize}
+                    flip={isMe ? !!deal : reveal}
+                    delay={isMe && deal ? delay + 0.4 : 0}
+                    dim={s.folded}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
+      <div
+        className={`absolute inset-0 rounded-xl border-2 bg-[#12131d] px-2 flex flex-col justify-center ${faded ? "opacity-60" : ""} ${
+          isWinner ? "border-win shadow-[0_0_22px_rgba(34,197,94,.6)]" : isTurn ? "border-gold turn-ring" : isMe ? "border-violet/70" : "border-[#2c2f45]"
+        }`}
+      >
+        <div className="flex items-center gap-1 min-w-0">
+          <span className="text-[14px] leading-none shrink-0">{s.avatar}</span>
+          <span className="font-semibold text-[12.5px] leading-tight truncate">{s.username}</span>
+        </div>
+        <div className="font-display text-gold text-[15px] leading-none mt-1 truncate">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</div>
+        {isTurn && (
+          <div className="absolute left-1.5 right-1.5 bottom-[3px] h-[3px] rounded-full bg-black/60 overflow-hidden">
+            <div
+              className={`h-full transition-[width] duration-200 ease-linear ${timerPct < 0.25 ? "bg-red-500" : "bg-gold"}`}
+              style={{ width: `${Math.min(100, timerPct * 100)}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {dealer && (
+        <span className="absolute -right-2 -top-2 w-5 h-5 rounded-full bg-white text-black font-display text-[11px] flex items-center justify-center shadow z-10">
+          D
+        </span>
+      )}
+      <div className="absolute left-1.5 -bottom-[9px] z-10 scale-90 origin-left rounded-md bg-[#12131d] leading-none flex">
+        <RankTag level={s.level} size="xs" />
+      </div>
+      {tag && (
+        <div className="absolute right-1.5 -bottom-[11px] z-10 text-[10px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-full bg-black/85 border border-white/10 text-white/90 whitespace-nowrap">
+          {tag}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Flashing yellow "your turn" bar that drains as your time runs out. */
+function TurnBar({ msLeft, hand, tile }: { msLeft: number; hand: string | null; tile: boolean }) {
+  const pct = clamp(msLeft / ACTION_MS, 0, 1);
+  const hurry = msLeft < 5000;
+  return (
+    <div className={`relative shrink-0 ${tile ? "h-6" : "h-7"} rounded-lg overflow-hidden border border-gold bg-[#3a2a00]`}>
+      <div
+        className={`absolute inset-y-0 left-0 bg-gradient-to-r from-[#ffb800] to-[#ffd84d] transition-[width] duration-200 ease-linear ${hurry ? "turn-flash-fast" : "turn-flash"}`}
+        style={{ width: `${pct * 100}%` }}
+      />
+      <div className="relative h-full flex items-center gap-2 px-2.5 font-display text-white [text-shadow:0_1px_2px_rgba(0,0,0,.85)]">
+        <span className={tile ? "text-[13px]" : "text-[15px]"}>YOUR TURN</span>
+        {hand && <span className="font-sans font-bold text-[11px] sm:text-xs truncate">{hand}</span>}
+        <span className={`ml-auto ${tile ? "text-[13px]" : "text-[15px]"}`}>{Math.ceil(msLeft / 1000)}s</span>
+      </div>
     </div>
   );
 }
@@ -516,82 +791,108 @@ function ActionBar({
   bb,
   busy,
   onAct,
-  secondsLeft,
+  msLeft,
   hand,
-  compact = false,
+  tile,
 }: {
   legal: NonNullable<TableView["legal"]>;
   bb: number;
   busy: boolean;
   onAct: (a: string, amt?: number) => void;
-  secondsLeft: number;
+  msLeft: number;
   hand: string | null;
-  compact?: boolean;
+  tile: boolean;
 }) {
-  const big = compact ? "text-base !py-2" : "text-xl !py-3";
-  const chips = useContext(CurrencyCtx) === "chips";
+  const { settings } = useSettings();
+  const u = useContext(UnitCtx);
+  const chips = u.currency === "chips";
   const unit = chips ? CHIP : 1;
   const [amt, setAmt] = useState(legal.minRaiseTo);
+  const [typed, setTyped] = useState<string | null>(null); // the amount box while you're typing in it
+  const [confirming, setConfirming] = useState(false);
   // whole chips at free tables; all-in is always exact
-  const clamp = (v: number) => {
+  const fit = (v: number) => {
     const r = Math.round(v / unit) * unit;
     return v >= legal.maxRaiseTo ? legal.maxRaiseTo : Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, r));
   };
   const potAfterCall = legal.pot + legal.toCall;
-  const raiseTo = (frac: number) => clamp(legal.currentBet + potAfterCall * frac);
   const presets: [string, number][] = [
     ["Min", legal.minRaiseTo],
-    ["½ Pot", raiseTo(0.5)],
-    ["¾ Pot", raiseTo(0.75)],
-    ["Pot", raiseTo(1)],
+    ...PRESETS[settings.presets].map(([l, f]) => [l, fit(legal.currentBet + potAfterCall * f)] as [string, number]),
     ["Max", legal.maxRaiseTo],
   ];
-  const isAllIn = amt >= legal.maxRaiseTo;
+  const v = fit(amt);
+  const isAllIn = v >= legal.maxRaiseTo;
+  const per = u.inBB ? bb : 1e6; // what one unit in the amount box is worth
+  const shown = typed ?? (u.inBB ? String(+(v / bb).toFixed(1)) : (v / 1e6).toFixed(chips ? 0 : 2));
+
+  const raise = () => {
+    if (isAllIn && settings.confirmAllIn && !confirming) {
+      setConfirming(true);
+      setTimeout(() => setConfirming(false), 3000);
+      return;
+    }
+    onAct(isAllIn ? "allin" : "raise", v);
+  };
+  const big = `!px-1 !py-0 h-full whitespace-nowrap overflow-hidden ${tile ? "text-sm" : "text-[15px] sm:text-lg"}`;
+
   return (
-    <div className={`panel ${compact ? "p-3" : "p-4"}`}>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <span className="font-display text-gold">YOUR TURN</span>
-        <span className={`text-sm font-semibold ${secondsLeft <= 5 ? "text-red-400" : "text-muted"}`}>{secondsLeft}s</span>
-        {hand && <span className="text-sm text-white/80 ml-2">· {hand}</span>}
-        {legal.canRaise && (
-          <div className="ml-auto flex flex-wrap gap-1.5">
-            {presets.map(([l, v]) => (
-              <button key={l} className="chip-btn" onClick={() => setAmt(v)}>
+    <div className={`panel h-full flex flex-col ${tile ? "p-1.5 gap-1" : "p-2 gap-1.5"} border-gold/40`}>
+      <TurnBar msLeft={msLeft} hand={hand} tile={tile} />
+      <div className={`flex items-center gap-1 shrink-0 ${tile ? "h-7" : "h-8"}`}>
+        {legal.canRaise ? (
+          <>
+            {presets.map(([l, val]) => (
+              <button
+                key={l}
+                className={`chip-btn !py-0 h-full !px-2 sm:!px-2.5 text-[11px] sm:text-xs whitespace-nowrap ${val === v ? "!border-violet !bg-violet/20 !text-white" : ""}`}
+                onClick={() => {
+                  setAmt(val);
+                  setTyped(null);
+                }}
+              >
                 {l}
               </button>
             ))}
-            <button className="chip-btn" onClick={() => setAmt(clamp(amt + bb))}>
-              +BB
-            </button>
-          </div>
+            {!tile && (
+              <input
+                type="range"
+                min={legal.minRaiseTo}
+                max={legal.maxRaiseTo}
+                step={chips ? CHIP : Math.max(1, Math.floor(bb / 2))}
+                value={v}
+                onChange={(e) => {
+                  setAmt(fit(Number(e.target.value)));
+                  setTyped(null);
+                }}
+                className="flex-1 min-w-0 mx-1 accent-violet-500 max-sm:hidden"
+                aria-label="Raise amount"
+              />
+            )}
+            <div className={`relative ml-auto shrink-0 h-full ${tile ? "w-[76px]" : "w-[92px] sm:w-28"}`}>
+              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted text-[11px] font-bold">{u.inBB ? "BB" : chips ? <ChipIcon /> : "$"}</span>
+              <input
+                inputMode="decimal"
+                className="input h-full !py-0 !pl-7 !pr-2 font-display text-right text-sm"
+                value={shown}
+                aria-label="Raise to"
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  const x = Number(e.target.value);
+                  if (Number.isFinite(x)) setAmt(Math.round(x * per));
+                }}
+                onBlur={() => {
+                  setTyped(null);
+                  setAmt(fit(amt));
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <span className="text-xs text-muted px-1">You can&apos;t raise here, only call or fold.</span>
         )}
       </div>
-      {legal.canRaise && (
-        <div className="flex items-center gap-3 mb-3">
-          <input
-            type="range"
-            min={legal.minRaiseTo}
-            max={legal.maxRaiseTo}
-            step={chips ? CHIP : Math.max(1, Math.floor(bb / 2))}
-            value={amt}
-            onChange={(e) => setAmt(clamp(Number(e.target.value)))}
-            className="flex-1 accent-violet-500"
-          />
-          <div className="relative w-32">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted">{chips ? <ChipIcon /> : "$"}</span>
-            <input
-              className="input !py-2 !pl-7 font-display text-right"
-              value={(amt / 1e6).toFixed(chips ? 0 : 2)}
-              onChange={(e) => {
-                const v = Math.round(Number(e.target.value) * 1e6);
-                if (Number.isFinite(v)) setAmt(v);
-              }}
-              onBlur={() => setAmt(clamp(amt))}
-            />
-          </div>
-        </div>
-      )}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 flex-1 min-h-0">
         <button className={`btn btn-red ${big}`} disabled={busy} onClick={() => onAct("fold")}>
           FOLD
         </button>
@@ -605,8 +906,14 @@ function ActionBar({
           </button>
         )}
         {legal.canRaise ? (
-          <button className={`btn btn-violet ${big}`} disabled={busy} onClick={() => onAct(isAllIn ? "allin" : "raise", clamp(amt))}>
-            {isAllIn ? "ALL-IN" : legal.canCheck ? "BET" : "RAISE"} <Money v={clamp(amt)} />
+          <button className={`btn ${confirming ? "btn-gold" : "btn-violet"} ${big}`} disabled={busy} onClick={raise}>
+            {confirming ? (
+              "SURE? ALL-IN"
+            ) : (
+              <>
+                {isAllIn ? "ALL-IN" : legal.canCheck ? "BET" : "RAISE"} <Money v={v} />
+              </>
+            )}
           </button>
         ) : (
           <button className={`btn btn-dark ${big}`} disabled>
@@ -665,10 +972,10 @@ function BuyInModal({
             />
             <div className="flex justify-between text-xs text-muted">
               <span>
-                Min <Money v={def.minBuyin} />
+                Min <Money v={def.minBuyin} /> · {def.minBuyin / def.bb} BB
               </span>
               <span>
-                Max <Money v={max} />
+                Max <Money v={max} /> · {Math.floor(max / def.bb)} BB
               </span>
             </div>
             {free ? (
