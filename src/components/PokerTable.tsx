@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
 import { evaluate } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
+import { useMyTables } from "./MyTables";
 import { ChipIcon, Chips, ChipsPair, useFreeChips } from "./FreeChips";
 import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { Modal, PlayingCard, RankTag, Toast, useNow, usePoll } from "./ui";
@@ -27,12 +28,20 @@ const POS6 = [
   { x: 93, y: 24 },
   { x: 93, y: 74 },
 ];
+// compact tables are narrow, so side seats sit on the rail edge instead of over the felt
+const POS6_COMPACT = POS6.map((p) => ({ ...p, x: p.x < 50 ? 0 : p.x > 50 ? 100 : 50 }));
 const POS2 = [
   { x: 50, y: 98 },
   { x: 50, y: 1 },
 ];
 
-export default function PokerTable({ def }: { def: TableDef }) {
+/** One poker table. `compact` is the smaller version used side by side in the multi-table view. */
+export default function PokerTable({ def, compact = false, onClose }: { def: TableDef; compact?: boolean; onClose?: () => void }) {
+  const myTables = useMyTables();
+  const { rememberTable } = myTables;
+  useEffect(() => {
+    if (!compact) rememberTable(def.id); // powers the "Back to <table>" link in the dock
+  }, [compact, def.id, rememberTable]);
   const { api, me, authenticated, login, refreshMe } = useApp();
   const free = isFree(def);
   const { info, refresh: refreshWallet } = useWallet();
@@ -81,6 +90,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
       });
       if (free) void refreshMe();
       else setTimeout(() => void refreshWallet(), 6000);
+      void myTables.refresh();
     } catch (e) {
       fail(e);
     } finally {
@@ -107,6 +117,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
         setToast({ msg: "You're in. Good luck! 🍀", kind: "ok" });
         void load();
         void refreshMe();
+        void myTables.refresh();
         return;
       }
       const prep = await api<{ depositId: string; transaction: string }>(`/api/tables/${def.id}/buyin`, {
@@ -123,6 +134,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
       setToast({ msg: r.seated ? "You're in. Good luck! 🍀" : "Seat was taken, so your buy-in was refunded", kind: r.seated ? "ok" : "error" });
       void load();
       void refreshWallet();
+      void myTables.refresh();
     } catch (e) {
       fail(e);
       void load();
@@ -132,7 +144,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
   }
 
   const n = def.maxSeats;
-  const pos = n === 2 ? POS2 : POS6;
+  const pos = n === 2 ? POS2 : compact ? POS6_COMPACT : POS6;
   const mySeat = view?.mySeat ?? -1;
   const rot = mySeat >= 0 ? mySeat : 0;
   const me_ = mySeat >= 0 ? view?.seats[mySeat] : null;
@@ -152,13 +164,33 @@ export default function PokerTable({ def }: { def: TableDef }) {
 
   return (
     <CurrencyCtx.Provider value={def.currency}>
-      <div className="p-3 sm:p-5 max-lg:pb-20 max-w-[1300px] mx-auto">
+      <div
+        className={
+          compact
+            ? `panel p-3 transition-colors ${myTurn ? "!border-gold shadow-[0_0_0_1px_#ffb800,0_0_28px_rgba(255,184,0,.25)]" : ""}`
+            : "p-3 sm:p-5 max-lg:pb-20 max-w-[1300px] mx-auto"
+        }
+      >
         <div className="flex flex-wrap items-center gap-3 mb-3">
-          <Link href="/" className="btn btn-dark !py-1.5 !px-3 text-sm">
-            ← Lobby
-          </Link>
+          {compact ? (
+            onClose && (
+              <button className="btn btn-dark !py-1 !px-2.5 text-sm" onClick={onClose} title="Remove from this view">
+                ✕
+              </button>
+            )
+          ) : (
+            <Link href="/" className="btn btn-dark !py-1.5 !px-3 text-sm">
+              ← Lobby
+            </Link>
+          )}
           <div>
-            <div className="font-display text-2xl leading-none">{def.name}</div>
+            {compact ? (
+              <Link href={`/table/${def.id}`} className="font-display text-lg leading-none hover:text-gold" title="Open full table">
+                {def.name} ↗
+              </Link>
+            ) : (
+              <div className="font-display text-2xl leading-none">{def.name}</div>
+            )}
             <div className="text-muted text-xs mt-1">
               NLHE ·{" "}
               {free ? (
@@ -174,6 +206,11 @@ export default function PokerTable({ def }: { def: TableDef }) {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {!compact && (
+              <Link href="/multi" className="btn btn-dark !py-1.5 !px-3 text-sm" title="Play several tables side by side">
+                ⊞ Multi-table
+              </Link>
+            )}
             {me_ && me_.status === "sitout" && (
               <button className="btn btn-green !py-1.5 text-sm" onClick={() => sitout(false)}>
                 I&apos;m back
@@ -200,10 +237,12 @@ export default function PokerTable({ def }: { def: TableDef }) {
           </div>
         </div>
 
-        <div className="grid xl:grid-cols-[1fr_280px] gap-4">
+        <div className={compact ? "" : "grid xl:grid-cols-[1fr_280px] gap-4"}>
           <div>
             {/* table */}
-            <div className="relative aspect-[4/3] sm:aspect-[2.1/1] max-h-[540px] mx-10 sm:mx-auto mt-14 mb-20">
+            <div
+              className={`relative aspect-[4/3] sm:aspect-[2.1/1] ${compact ? "max-h-[340px] mx-12 sm:mx-16 mt-12 mb-16" : "max-h-[540px] mx-10 sm:mx-auto mt-14 mb-20"}`}
+            >
               <div className="felt absolute inset-[9%_9%] rounded-[999px]" />
               <div className="absolute inset-[9%_9%] rounded-[999px] flex flex-col items-center justify-center gap-2">
                 <div className="font-display text-white/10 text-3xl sm:text-5xl tracking-widest select-none absolute">RANKEDBET</div>
@@ -214,7 +253,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
                 )}
                 <div className="relative flex gap-1.5 sm:gap-2 min-h-[66px]">
                   {view?.board.map((c, i) => (
-                    <PlayingCard key={`${view.handNo}-${i}`} card={c} size="md" />
+                    <PlayingCard key={`${view.handNo}-${i}`} card={c} size={compact ? "sm" : "md"} />
                   ))}
                 </div>
                 {view?.phase === "complete" && view.winners.length > 0 && (
@@ -243,7 +282,10 @@ export default function PokerTable({ def }: { def: TableDef }) {
                 const betPos = { x: p.x + (50 - p.x) * 0.36, y: p.y + (50 - p.y) * 0.42 };
                 return (
                   <div key={i}>
-                    <div className="absolute -translate-x-1/2 -translate-y-1/2 z-10 max-sm:scale-[.7]" style={{ left: `${p.x}%`, top: `${p.y}%` }}>
+                    <div
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 ${compact ? "scale-[.78] max-sm:scale-[.7]" : "max-sm:scale-[.7]"}`}
+                      style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                    >
                       {s ? (
                         <SeatBox
                           s={s}
@@ -280,9 +322,18 @@ export default function PokerTable({ def }: { def: TableDef }) {
             {/* action bar */}
             <div className="mt-6">
               {myTurn && view?.legal ? (
-                <ActionBar legal={view.legal} bb={def.bb} busy={busy} onAct={doAction} secondsLeft={Math.ceil(deadlineLeft / 1000)} hand={myHand} />
+                <ActionBar
+                  key={`${view.handNo}-${view.phase}-${view.currentBet}`}
+                  legal={view.legal}
+                  bb={def.bb}
+                  busy={busy}
+                  onAct={doAction}
+                  secondsLeft={Math.ceil(deadlineLeft / 1000)}
+                  hand={myHand}
+                  compact={compact}
+                />
               ) : (
-                <div className="panel px-5 py-4 flex flex-wrap items-center gap-3 min-h-[76px]">
+                <div className={`panel flex flex-wrap items-center gap-3 ${compact ? "px-4 py-3 min-h-[60px] text-sm" : "px-5 py-4 min-h-[76px]"}`}>
                   {me_ ? (
                     <>
                       <div className="text-muted">
@@ -324,7 +375,7 @@ export default function PokerTable({ def }: { def: TableDef }) {
           </div>
 
           {/* side panel */}
-          <div className="space-y-4">
+          <div className={compact ? "hidden" : "space-y-4"}>
             <div className="panel p-4">
               <div className="font-display text-lg mb-2">Hand log</div>
               <div className="space-y-1 text-[13px] text-[#b9bcd3] max-h-[260px] overflow-y-auto no-scrollbar">
@@ -467,6 +518,7 @@ function ActionBar({
   onAct,
   secondsLeft,
   hand,
+  compact = false,
 }: {
   legal: NonNullable<TableView["legal"]>;
   bb: number;
@@ -474,7 +526,9 @@ function ActionBar({
   onAct: (a: string, amt?: number) => void;
   secondsLeft: number;
   hand: string | null;
+  compact?: boolean;
 }) {
+  const big = compact ? "text-base !py-2" : "text-xl !py-3";
   const chips = useContext(CurrencyCtx) === "chips";
   const unit = chips ? CHIP : 1;
   const [amt, setAmt] = useState(legal.minRaiseTo);
@@ -494,7 +548,7 @@ function ActionBar({
   ];
   const isAllIn = amt >= legal.maxRaiseTo;
   return (
-    <div className="panel p-4">
+    <div className={`panel ${compact ? "p-3" : "p-4"}`}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className="font-display text-gold">YOUR TURN</span>
         <span className={`text-sm font-semibold ${secondsLeft <= 5 ? "text-red-400" : "text-muted"}`}>{secondsLeft}s</span>
@@ -538,24 +592,24 @@ function ActionBar({
         </div>
       )}
       <div className="grid grid-cols-3 gap-3">
-        <button className="btn btn-red text-xl !py-3" disabled={busy} onClick={() => onAct("fold")}>
+        <button className={`btn btn-red ${big}`} disabled={busy} onClick={() => onAct("fold")}>
           FOLD
         </button>
         {legal.canCheck ? (
-          <button className="btn btn-green text-xl !py-3" disabled={busy} onClick={() => onAct("check")}>
+          <button className={`btn btn-green ${big}`} disabled={busy} onClick={() => onAct("check")}>
             CHECK
           </button>
         ) : (
-          <button className="btn btn-green text-xl !py-3" disabled={busy} onClick={() => onAct("call")}>
+          <button className={`btn btn-green ${big}`} disabled={busy} onClick={() => onAct("call")}>
             CALL <Money v={legal.toCall} />
           </button>
         )}
         {legal.canRaise ? (
-          <button className="btn btn-violet text-xl !py-3" disabled={busy} onClick={() => onAct(isAllIn ? "allin" : "raise", clamp(amt))}>
+          <button className={`btn btn-violet ${big}`} disabled={busy} onClick={() => onAct(isAllIn ? "allin" : "raise", clamp(amt))}>
             {isAllIn ? "ALL-IN" : legal.canCheck ? "BET" : "RAISE"} <Money v={clamp(amt)} />
           </button>
         ) : (
-          <button className="btn btn-dark text-xl !py-3" disabled>
+          <button className={`btn btn-dark ${big}`} disabled>
             RAISE
           </button>
         )}

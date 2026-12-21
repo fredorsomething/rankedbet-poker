@@ -7,6 +7,7 @@ import UsernameModal from "./UsernameModal";
 import { WalletProvider } from "./hooks";
 import StatsBar from "./StatsBar";
 import Footer from "./Footer";
+import { MyTablesProvider, TableDock } from "./MyTables";
 
 const CHAT_KEY = "rb:chatCollapsed";
 
@@ -39,42 +40,45 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <WalletProvider>
-      <div className="min-h-screen stars flex flex-col">
-        <div className="sticky top-0 z-50">
-          <StatsBar />
-          <TopNav />
-        </div>
-        <div className="flex flex-1 min-h-0">
-          <aside
-            className={`${chatOpen ? "fixed inset-0 top-[94px] z-40 flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]`}
-          >
-            <ChatSidebar />
+      <MyTablesProvider>
+        <div className="min-h-screen stars flex flex-col">
+          <div className="sticky top-0 z-50">
+            <StatsBar />
+            <TopNav />
+          </div>
+          <div className="flex flex-1 min-h-0">
+            <aside
+              className={`${chatOpen ? "fixed inset-0 top-[94px] z-40 flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]`}
+            >
+              <ChatSidebar />
+              <button
+                type="button"
+                onClick={() => (isDesktop() ? setChatCollapsed(true) : setChatOpen(false))}
+                aria-label="Minimize chat"
+                title="Minimize chat"
+                className={`${tab} grid absolute max-lg:!w-10 max-lg:!h-10 max-lg:right-3 max-lg:top-2 lg:-right-[56px] lg:bottom-[18px]`}
+              >
+                <CollapseIcon />
+              </button>
+            </aside>
             <button
               type="button"
-              onClick={() => (isDesktop() ? setChatCollapsed(true) : setChatOpen(false))}
-              aria-label="Minimize chat"
-              title="Minimize chat"
-              className={`${tab} grid absolute max-lg:!w-10 max-lg:!h-10 max-lg:right-3 max-lg:top-2 lg:-right-[56px] lg:bottom-[18px]`}
+              onClick={() => (isDesktop() ? setChatCollapsed(false) : setChatOpen(true))}
+              aria-label="Open chat"
+              title="Open chat"
+              className={`${tab} ${chatOpen ? "hidden" : "grid"} ${collapsed ? "lg:grid" : "lg:hidden"} fixed left-3 bottom-[18px] z-30`}
             >
-              <CollapseIcon />
+              <CollapseIcon flip />
             </button>
-          </aside>
-          <button
-            type="button"
-            onClick={() => (isDesktop() ? setChatCollapsed(false) : setChatOpen(true))}
-            aria-label="Open chat"
-            title="Open chat"
-            className={`${tab} ${chatOpen ? "hidden" : "grid"} ${collapsed ? "lg:grid" : "lg:hidden"} fixed left-3 bottom-[18px] z-30`}
-          >
-            <CollapseIcon flip />
-          </button>
-          <main className="flex-1 min-w-0 flex flex-col">
-            <div className="flex-1">{children}</div>
-            <Footer />
-          </main>
+            <main className="flex-1 min-w-0 flex flex-col">
+              <TableDock />
+              <div className="flex-1">{children}</div>
+              <Footer />
+            </main>
+          </div>
+          <UsernameModal />
         </div>
-        <UsernameModal />
-      </div>
+      </MyTablesProvider>
     </WalletProvider>
   );
 }

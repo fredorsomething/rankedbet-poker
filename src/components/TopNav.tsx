@@ -88,6 +88,9 @@ export default function TopNav() {
                   <Link onClick={() => setMenu(false)} href="/wallet" className="block px-3 py-2 rounded-lg hover:bg-panel2">
                     💰 Wallet
                   </Link>
+                  <Link onClick={() => setMenu(false)} href="/multi" className="block px-3 py-2 rounded-lg hover:bg-panel2">
+                    ⊞ Multi-table
+                  </Link>
                   {NAV.map((n) => (
                     <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className="md:hidden block px-3 py-2 rounded-lg hover:bg-panel2">
                       {n.icon} {n.label}
