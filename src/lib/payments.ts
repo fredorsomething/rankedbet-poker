@@ -3,13 +3,11 @@ import { db, type UserRow } from "./db";
 import { bad } from "./api";
 import { PublicKey } from "@solana/web3.js";
 import {
-  EARN_AVAILABLE,
-  ctokenRate,
   ctokensToUsdc,
   depositIxs,
-  earnPosition,
-  entryRate,
+  EARN_AVAILABLE,
   loadReserve,
+  recordEarnDeposit,
   redeemIxs,
   reserveBlocked,
   spendable,
@@ -270,28 +268,8 @@ export async function completeEarn(u: Profile, earnId: string, signedTx: string)
   }
   await sql`update earn_txs set status = 'sent', signature = ${sent.signature}, updated_at = now() where id = ${w.id}`;
   await settle("earn_txs", w.id, sent);
-  if (w.kind === "deposit") await recordEarnEntry(u.id, u.wallet, w.amount);
+  if (w.kind === "deposit") await recordEarnDeposit(u.id, u.wallet, w.amount);
   return { signature: sent.signature };
-}
-
-/**
- * After a savings deposit lands, fold it into the player's average entry rate: the new kUSDC count
- * at today's rate, the kUSDC they already held at their old average. Never throws.
- */
-async function recordEarnEntry(userId: string, wallet: string, amount: number) {
-  try {
-    const sql = await db();
-    const r = await loadReserve(0);
-    const rate = ctokenRate(r);
-    const added = Number(usdcToCtokens(r, BigInt(amount)));
-    const [held, old] = await Promise.all([earnPosition(wallet).then((p) => Number(p.ctokens)), entryRate(wallet)]);
-    const before = Math.max(0, held - added);
-    // positions from before fees existed count as bought today, so their past interest is never charged
-    const next = before > 0 && old !== null ? (old * before + rate * added) / (before + added) : rate;
-    await sql`update users set earn_entry_rate = ${next} where id = ${userId}`;
-  } catch (e) {
-    console.error("earn entry rate", e);
-  }
 }
 
 /**
@@ -376,7 +354,7 @@ export async function reconcile(force = false) {
     const o = await signatureOutcome(w.signature, w.last_valid_height).catch(() => "pending" as const);
     if (o === "confirmed") {
       await sql`update earn_txs set status = 'confirmed', updated_at = now() where id = ${w.id}`;
-      if (w.kind === "deposit") await recordEarnEntry(w.user_id, w.wallet, w.amount);
+      if (w.kind === "deposit") await recordEarnDeposit(w.user_id, w.wallet, w.amount);
     } else if (o === "failed" || o === "expired") await sql`update earn_txs set status = 'failed', updated_at = now() where id = ${w.id}`;
   }
 

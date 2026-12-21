@@ -23,8 +23,14 @@ const MAIN_MARKET = "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF";
 const MAIN_USDC_RESERVE = "D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59";
 export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || MAIN_MARKET);
 export const EARN_AVAILABLE = CLUSTER === "mainnet-beta" && process.env.EARN_DISABLED !== "1";
-/** The house's share of the interest players earn, in basis points (2000 = 20%). Charged when kUSDC is redeemed. */
-export const EARN_FEE_BPS = Math.max(0, Math.min(5000, Math.round(Number(process.env.EARN_FEE_BPS ?? 2000)) || 0));
+
+/*
+ * How Kamino's interest is split. The house keeps the first 4% a year, players get the next 3%,
+ * and anything above 7% is split 50/50. Below 4% the house keeps it all.
+ */
+export const EARN_SPLIT = { houseFirst: 0.04, playerNext: 0.03, aboveShare: 0.5 };
+/** Where the house's share of the interest goes. */
+const EARN_FEE_WALLET = process.env.EARN_FEE_WALLET || "CfuyV5sdfwhLvWbyHcuGgTa4HC6snLBZHWaJuBU3yaf4";
 
 const NULL_PUBKEY = "nu11111111111111111111111111111111111111111";
 const DEFAULT_PUBKEY = PublicKey.default.toBase58();
@@ -161,33 +167,80 @@ export function supplyApy(r: Reserve) {
   return (1 + apr / SLOTS_PER_YEAR) ** SLOTS_PER_YEAR - 1;
 }
 
-/** APY players actually get, after the house's share of the interest. */
-export const netApy = (r: Reserve) => supplyApy(r) * (1 - EARN_FEE_BPS / 10_000);
+/** The players' APY for a given Kamino APY, after the house's share (see EARN_SPLIT). */
+export function playerApy(gross: number) {
+  const { houseFirst, playerNext, aboveShare } = EARN_SPLIT;
+  if (gross <= houseFirst) return 0;
+  if (gross <= houseFirst + playerNext) return gross - houseFirst;
+  return playerNext + (gross - houseFirst - playerNext) * (1 - aboveShare);
+}
+
+/** APY players actually get right now. */
+export const netApy = (r: Reserve) => playerApy(supplyApy(r));
 
 /** micro-USDC one micro-kUSDC is worth right now (only ever goes up). */
 export const ctokenRate = (r: Reserve) => Number(ctokensToUsdc(r, BigInt(1e12))) / 1e12;
 
-/** Where the house's share of the interest goes. */
-async function feeOwner(): Promise<PublicKey> {
-  if (process.env.EARN_FEE_WALLET) return new PublicKey(process.env.EARN_FEE_WALLET);
-  const { escrow } = await import("./solana");
-  return (await escrow()).address;
-}
+const feeOwner = () => new PublicKey(EARN_FEE_WALLET);
 
-/** The average rate a wallet bought its kUSDC at. Null for positions from before fees, which are never charged. */
-export async function entryRate(owner: string): Promise<number | null> {
+const YEAR_MS = 365 * 86_400_000;
+
+/**
+ * The players' index: what $1 put into Earn at the start is owed back now. It grows at the players'
+ * APY (Kamino's APY minus the house's share), averaged between updates. Whatever Kamino pays above
+ * it is the house's, taken when kUSDC is redeemed.
+ */
+export async function playerIndex(r: Reserve) {
   const { db } = await import("./db");
   const sql = await db();
-  const [u] = await sql<{ r: number | null }[]>`select earn_entry_rate as r from users where wallet = ${owner}`;
-  return u?.r ?? null;
+  const g = supplyApy(r);
+  const [row] = await sql<{ idx: number; apy: number; at: Date }[]>`select idx, apy, at from earn_index where id = 1`;
+  if (!row) {
+    await sql`insert into earn_index (id, idx, apy, at) values (1, 1, ${g}, now()) on conflict (id) do nothing`;
+    return 1;
+  }
+  const dt = Math.max(0, Date.now() - new Date(row.at).getTime());
+  const idx = row.idx * (1 + playerApy((row.apy + g) / 2)) ** (dt / YEAR_MS);
+  // save at most once a minute; a lost race just means someone else saved a moment earlier
+  if (dt > 60_000) await sql`update earn_index set idx = ${idx}, apy = ${g}, at = now() where id = 1 and at = ${row.at}`;
+  return idx;
 }
 
-/** The house's share, per micro-kUSDC, of the interest earned since the wallet bought in. */
+/** A wallet's entitlement per micro-kUSDC, in player-index units. Null for positions from before fees: never charged. */
+export async function earnUnits(owner: string): Promise<number | null> {
+  const { db } = await import("./db");
+  const sql = await db();
+  const [u] = await sql<{ k: number | null }[]>`select earn_units as k from users where wallet = ${owner}`;
+  return u?.k ?? null;
+}
+
+/** The house's share, per micro-kUSDC, of what the wallet's kUSDC is worth: anything above what the player is owed. */
 async function feePerCtoken(owner: string, r: Reserve) {
-  if (!EARN_FEE_BPS) return 0;
-  const entry = await entryRate(owner);
-  if (entry === null) return 0;
-  return (Math.max(0, ctokenRate(r) - entry) * EARN_FEE_BPS) / 10_000;
+  const k = await earnUnits(owner);
+  if (k === null) return 0;
+  return Math.max(0, ctokenRate(r) - k * (await playerIndex(r)));
+}
+
+/**
+ * After a savings deposit of `amount` lands: the new kUSDC are owed `amount` at today's index, the
+ * kUSDC already held keep what they were owed. Never throws.
+ */
+export async function recordEarnDeposit(userId: string, wallet: string, amount: number) {
+  try {
+    const { db } = await import("./db");
+    const sql = await db();
+    const r = await loadReserve(0);
+    const idx = await playerIndex(r);
+    const added = Number(usdcToCtokens(r, BigInt(amount)));
+    const [held, old] = await Promise.all([earnPosition(wallet).then((p) => Number(p.ctokens)), earnUnits(wallet)]);
+    const before = Math.max(0, held - added);
+    // kUSDC from before fees existed count as bought today, so their past interest is never charged
+    const oldK = old ?? ctokenRate(r) / idx;
+    const k = before > 0 ? (oldK * before + amount / idx) / (before + added) : amount / idx / Math.max(1, added);
+    await sql`update users set earn_units = ${k} where id = ${userId}`;
+  } catch (e) {
+    console.error("earn units", e);
+  }
 }
 
 /** The house's share of the interest on `ctokens` kUSDC, in micro-USDC. */

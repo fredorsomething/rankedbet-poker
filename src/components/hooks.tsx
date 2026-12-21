@@ -35,7 +35,7 @@ export type WalletInfo = {
   wallet: string | null;
   usdc: number;
   sol: number;
-  earn: { available: boolean; on: boolean; value: number; apy: number; feePct?: number };
+  earn: { available: boolean; on: boolean; value: number; apy: number };
   atTables: { tableId: string; name: string; stack: number; inPot: number }[];
   payouts: { id: string; amount: number; reason: string; status: string; signature: string | null; created_at: string }[];
   deposits: { id: string; table_id: string; amount: number; status: string; signature: string | null; created_at: string }[];

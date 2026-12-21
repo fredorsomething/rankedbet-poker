@@ -1,7 +1,7 @@
 import { bad, body, handle, ok } from "@/lib/api";
 import { requireProfile, requireUser } from "@/lib/auth";
 import { completeEarn, prepareEarn, setEarn } from "@/lib/payments";
-import { EARN_AVAILABLE, EARN_FEE_BPS, loadReserve, netApy, reserveBlocked, supplyApy } from "@/lib/earn";
+import { EARN_AVAILABLE, loadReserve, netApy, reserveBlocked, supplyApy } from "@/lib/earn";
 
 /** Public: live Kamino USDC savings rate. */
 export const GET = handle(async () => {
@@ -12,7 +12,6 @@ export const GET = handle(async () => {
     reason: reserveBlocked(r),
     apy: netApy(r),
     grossApy: supplyApy(r),
-    feePct: EARN_FEE_BPS / 100,
     protocol: "Kamino",
     tvl: r.totalSupply,
   });

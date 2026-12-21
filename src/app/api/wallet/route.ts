@@ -3,14 +3,14 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { TABLES, isFree } from "@/lib/config";
 import { solBalance, usdcBalance } from "@/lib/solana";
-import { EARN_AVAILABLE, EARN_FEE_BPS, earnPosition, loadReserve, netApy } from "@/lib/earn";
+import { EARN_AVAILABLE, earnPosition, loadReserve, netApy } from "@/lib/earn";
 import type { TableState } from "@/lib/poker/engine";
 
 export const GET = handle(async (req: Request) => {
   const u = await requireUser(req);
   const sql = await db();
   const [usdc, sol] = u.wallet ? await Promise.all([usdcBalance(u.wallet), solBalance(u.wallet)]) : [0, 0];
-  const earn = { available: EARN_AVAILABLE, on: !!u.earn_on, value: 0, apy: 0, feePct: EARN_FEE_BPS / 100 };
+  const earn = { available: EARN_AVAILABLE, on: !!u.earn_on, value: 0, apy: 0 };
   if (EARN_AVAILABLE) {
     try {
       const [pos, r] = await Promise.all([u.wallet ? earnPosition(u.wallet) : { value: 0 }, loadReserve(60_000)]);

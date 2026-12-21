@@ -110,8 +110,9 @@ create table if not exists withdrawals (
 create index if not exists withdrawals_user_idx on withdrawals (user_id, created_at desc);
 
 alter table users add column if not exists earn_on boolean not null default false;
--- average kUSDC exchange rate the player bought in at; the house's cut is a share of the growth since
-alter table users add column if not exists earn_entry_rate double precision;
+-- what each micro-kUSDC of the player's is owed, in player-index units (see playerIndex in earn.ts)
+alter table users add column if not exists earn_units double precision;
+create table if not exists earn_index (id int primary key, idx double precision not null, apy double precision not null, at timestamptz not null);
 alter table earn_txs add column if not exists fee bigint not null default 0;
 
 create table if not exists earn_txs (
