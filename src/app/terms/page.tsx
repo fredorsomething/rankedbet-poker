@@ -178,6 +178,12 @@ export default function TermsPage() {
         <strong>no monetary value</strong>, cannot be exchanged for money, and are not transferable. We may change, reset or remove any of them, or the rules
         for earning them, at any time. Abusing these systems, for example by farming rewards with multiple accounts, is prohibited.
       </p>
+      <p>
+        <strong>Free chips.</strong> You can claim free chips once a day to play at the free tables. Free chips are not USDC and are not money: they have{" "}
+        <strong>no cash value</strong>, cannot be bought, sold, withdrawn, tipped or exchanged for anything, and are not held in escrow. Hands at free tables
+        don&apos;t count towards profit, wagering or money leaderboards. We may change the daily amount, the free tables or anyone&apos;s free-chip balance, or
+        reset them, at any time.
+      </p>
 
       <h2>10. Prohibited conduct</h2>
       <p>You agree not to, and not to help anyone else to:</p>

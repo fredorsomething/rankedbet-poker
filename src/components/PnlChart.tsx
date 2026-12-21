@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fmtUsd } from "@/lib/config";
+import { fmtAmt, type Currency } from "@/lib/config";
 
 export type PnlPoint = { t: string; net: number; cum: number };
 
@@ -10,7 +10,8 @@ const PAD = { top: 16, right: 16, bottom: 26, left: 58 };
 const LINE = "#ffb800"; // brand gold: one series, so polarity is read from the $0 line and signed values
 
 /** Cumulative hand P&L: one line, a $0 reference, and a crosshair readout. */
-export default function PnlChart({ points }: { points: PnlPoint[] }) {
+export default function PnlChart({ points, currency = "usdc" }: { points: PnlPoint[]; currency?: Currency }) {
+  const fmt = (v: number) => `${fmtAmt(v, currency, { sign: true })}${currency === "chips" ? " chips" : ""}`;
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
@@ -66,12 +67,17 @@ export default function PnlChart({ points }: { points: PnlPoint[] }) {
 
   return (
     <div ref={wrap} className="relative select-none">
-      <svg width={w} height={H} role="img" aria-label={`Cumulative profit and loss over ${points.length} hands, ending at ${fmtUsd(points[points.length - 1].cum, { sign: true })}`}>
+      <svg
+        width={w}
+        height={H}
+        role="img"
+        aria-label={`Cumulative profit and loss over ${points.length} hands, ending at ${fmt(points[points.length - 1].cum)}`}
+      >
         {g.ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={w - PAD.right} y1={g.y(t)} y2={g.y(t)} stroke="#252838" strokeWidth={1} />
             <text x={PAD.left - 8} y={g.y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="#8a8fa8">
-              {compactUsd(t)}
+              {compact(t, currency)}
             </text>
           </g>
         ))}
@@ -109,15 +115,16 @@ export default function PnlChart({ points }: { points: PnlPoint[] }) {
           style={{ left: Math.min(Math.max(hx - 80, 0), w - 170), top: 0 }}
         >
           <div className="text-muted">
-            Hand {hover!.toLocaleString()} of {points.length.toLocaleString()} · {new Date(hp.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            Hand {hover!.toLocaleString()} of {points.length.toLocaleString()} ·{" "}
+            {new Date(hp.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
           </div>
           <div className="flex justify-between gap-4 mt-1">
             <span className="text-muted">This hand</span>
-            <span className="font-semibold">{fmtUsd(hp.net, { sign: true })}</span>
+            <span className="font-semibold">{fmt(hp.net)}</span>
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-muted">Running total</span>
-            <span className="font-semibold">{fmtUsd(hp.cum, { sign: true })}</span>
+            <span className="font-semibold">{fmt(hp.cum)}</span>
           </div>
         </div>
       )}
@@ -134,11 +141,11 @@ function niceTicks(lo: number, hi: number, n: number) {
   return out;
 }
 
-function compactUsd(micro: number) {
+function compact(micro: number, currency: Currency) {
   const v = micro / 1e6;
   const a = Math.abs(v);
-  const s = v < 0 ? "-" : "";
-  if (a >= 1000) return `${s}$${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k`;
-  if (a >= 10 || a === 0) return `${s}$${a.toFixed(0)}`;
-  return `${s}$${a.toFixed(a >= 1 ? 1 : 2)}`;
+  const s = (v < 0 ? "-" : "") + (currency === "chips" ? "" : "$");
+  if (a >= 1000) return `${s}${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k`;
+  if (a >= 10 || a === 0) return `${s}${a.toFixed(0)}`;
+  return `${s}${a.toFixed(a >= 1 ? 1 : 2)}`;
 }

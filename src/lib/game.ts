@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "crypto";
 import type postgres from "postgres";
-import { ACTION_MS, TABLES, type TableDef } from "./config";
+import { ACTION_MS, CHIP, TABLES, isFree, type TableDef } from "./config";
 import { db, type UserRow } from "./db";
 import { bad, defer } from "./api";
 import {
@@ -29,7 +29,16 @@ export function tableDef(id: string): TableDef {
 }
 
 export function cfgOf(t: TableDef): TableConfig {
-  return { sb: t.sb, bb: t.bb, maxSeats: t.maxSeats, minBuyin: t.minBuyin, maxBuyin: t.maxBuyin, actionMs: ACTION_MS };
+  return {
+    sb: t.sb,
+    bb: t.bb,
+    maxSeats: t.maxSeats,
+    minBuyin: t.minBuyin,
+    maxBuyin: t.maxBuyin,
+    actionMs: ACTION_MS,
+    chips: isFree(t),
+    unit: isFree(t) ? CHIP : 1,
+  };
 }
 
 const seed = () => randomBytes(32).toString("hex");
@@ -66,6 +75,7 @@ export async function withTable<T>(
 }
 
 async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, payoutIds: string[]) {
+  if (isFree(def)) return applyFreeEffects(tx, def, s, fx);
   for (const p of fx.payouts) {
     if (p.amount <= 0) continue;
     const [r] = await tx<{ id: string }[]>`
@@ -107,6 +117,46 @@ async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, p
       if (seat) seat.level = levelFromXp(u.xp);
     }
   }
+}
+
+/**
+ * Free-chip tables: chips go back to the player's chip balance instead of their wallet, and hands
+ * don't touch money stats, leaderboards or money badges. They still earn XP for playing and winning
+ * (no pot-size bonus) and are kept in hand history.
+ */
+async function applyFreeEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects) {
+  for (const p of fx.payouts) {
+    if (p.amount > 0) await tx`update users set play_chips = play_chips + ${p.amount} where id = ${p.userId}`;
+  }
+  for (const h of fx.hands) {
+    await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players)
+             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(h.players as never)})`;
+    for (const p of h.players) {
+      const xp = XP.handPlayed + (p.won > 0 ? XP.handWon : 0);
+      const [u] = await tx<{ xp: number }[]>`update users set xp = xp + ${xp} where id = ${p.userId} returning xp`;
+      const seat = s.seats.find((x) => x && x.userId === p.userId);
+      if (u && seat) seat.level = levelFromXp(u.xp);
+    }
+  }
+}
+
+/** Sit down at a free-chip table: chips leave the chip balance and you're seated in one step. */
+export async function freeBuyIn(u: UserRow & { username: string; wallet: string }, tableId: string, seatIdx: number, amount: number) {
+  const def = tableDef(tableId);
+  if (!isFree(def)) throw bad("This table plays for USDC");
+  if (amount % CHIP !== 0) throw bad("Buy in with whole chips");
+  return withTable(tableId, async (s, cfg, _fx, now, tx) => {
+    reserveSeatIn(s, cfg, u, seatIdx, amount, now);
+    const [r] = await tx<{ play_chips: number }[]>`
+      update users set play_chips = play_chips - ${amount} where id = ${u.id} and play_chips >= ${amount} returning play_chips`;
+    if (!r) throw bad("Not enough free chips. Claim your daily 1,000 to top up.");
+    const seat = s.seats[seatIdx]!;
+    seat.status = "active";
+    seat.reservedUntil = null;
+    seat.stack = amount;
+    seat.lastSeen = now;
+    return { seated: true, free: true, chips: r.play_chips };
+  });
 }
 
 /** Read a table, ticking/marking presence only when needed (keeps polling cheap). */

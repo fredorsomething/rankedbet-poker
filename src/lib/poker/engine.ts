@@ -64,6 +64,10 @@ export type TableConfig = {
   minBuyin: number;
   maxBuyin: number;
   actionMs: number;
+  /** free-chip table: amounts are play chips, not USDC */
+  chips?: boolean;
+  /** smallest amount that changes hands (1 micro-USDC, or one whole play chip) */
+  unit?: number;
 };
 
 export type HandSummary = {
@@ -172,7 +176,8 @@ function nextIdx(s: TableState, from: number, pred: (seat: Seat, i: number) => b
   return -1;
 }
 
-const fmt = (micro: number) => `$${(micro / 1e6).toFixed(2)}`;
+const fmt = (cfg: TableConfig, v: number) =>
+  cfg.chips ? `${Math.round(v / 1e6).toLocaleString("en-US")} chips` : `$${(v / 1e6).toFixed(2)}`;
 
 /** Remove a player from their seat, paying out whatever chips they have left. */
 function removeSeat(s: TableState, i: number, fx: Effects, reason: string) {
@@ -331,7 +336,7 @@ function completeHand(
     const seat = s.seats[i]!;
     seat.stack += amt;
     winners.push({ seat: i, userId: seat.userId, username: seat.username, amount: amt, hand: hands.get(i)?.name ?? null });
-    log(s, `${seat.username} wins ${fmt(amt)}${hands.get(i) ? ` with ${hands.get(i)!.name}` : ""}`);
+    log(s, `${seat.username} wins ${fmt(cfg, amt)}${hands.get(i) ? ` with ${hands.get(i)!.name}` : ""}`);
   }
   s.winners = winners;
   fx.hands.push({
@@ -400,11 +405,13 @@ function showdown(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
     const n = s.seats.length;
     const dist = (x: number) => (x - s.button - 1 + 2 * n) % n;
     winners.sort((a, b) => dist(a) - dist(b));
-    const share = Math.floor(amount / winners.length);
+    const unit = cfg.unit ?? 1;
+    const share = Math.floor(amount / winners.length / unit) * unit;
     let rem = amount - share * winners.length;
     for (const w of winners) {
-      won.set(w, (won.get(w) ?? 0) + share + (rem > 0 ? 1 : 0));
-      if (rem > 0) rem--;
+      const odd = Math.min(rem, unit);
+      won.set(w, (won.get(w) ?? 0) + share + odd);
+      rem -= odd;
     }
   });
   const hands = new Map<number, { category: number; name: string }>();
@@ -467,16 +474,17 @@ export function act(s: TableState, cfg: TableConfig, i: number, action: Action, 
       const a = Math.min(toCall, seat.stack);
       pay(a);
       seat.lastAction = seat.allIn ? "All-in" : "Call";
-      log(s, `${seat.username} calls ${fmt(a)}`);
+      log(s, `${seat.username} calls ${fmt(cfg, a)}`);
       break;
     }
     case "raise": {
-      const to = Math.floor(amount);
       const maxTo = seat.bet + seat.stack;
+      const unit = cfg.unit ?? 1;
+      const to = amount === maxTo ? maxTo : Math.floor(amount / unit) * unit;
       if (to > maxTo) throw new Error("Not enough chips");
       if (to <= s.currentBet) throw new Error("Raise must exceed current bet");
       const minTo = s.currentBet === 0 ? cfg.bb : s.currentBet + s.minRaise;
-      if (to < minTo && to !== maxTo) throw new Error(`Minimum raise is to ${fmt(minTo)}`);
+      if (to < minTo && to !== maxTo) throw new Error(`Minimum raise is to ${fmt(cfg, minTo)}`);
       const raiseSize = to - s.currentBet;
       const wasBet = s.currentBet === 0;
       pay(to - seat.bet);
@@ -484,7 +492,7 @@ export function act(s: TableState, cfg: TableConfig, i: number, action: Action, 
       s.currentBet = to;
       for (const x of s.seats) if (x && x !== seat && x.inHand && !x.folded && !x.allIn) x.acted = false;
       seat.lastAction = seat.allIn ? "All-in" : wasBet ? "Bet" : "Raise";
-      log(s, `${seat.username} ${seat.allIn ? "goes all-in to" : wasBet ? "bets" : "raises to"} ${fmt(to)}`);
+      log(s, `${seat.username} ${seat.allIn ? "goes all-in to" : wasBet ? "bets" : "raises to"} ${fmt(cfg, to)}`);
       break;
     }
     default:

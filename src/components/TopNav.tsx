@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { fmtUsd } from "@/lib/config";
+import { fmtChips, fmtUsd } from "@/lib/config";
 import { levelFromXp } from "@/lib/progression";
 import { useApp } from "./Providers";
 import { spendableOf, useDeposit, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
+import { ChipIcon } from "./FreeChips";
 
 const NAV = [
   { href: "/", label: "Lobby", icon: "🃏" },
@@ -22,7 +23,7 @@ export default function TopNav() {
   const deposit = useDeposit();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
-  const canClaim = me && me.lastDaily !== new Date().toISOString().slice(0, 10);
+  const canClaim = me && (me.lastDaily !== new Date().toISOString().slice(0, 10) || me.chipsClaimable);
 
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
@@ -51,6 +52,15 @@ export default function TopNav() {
       <div className="ml-auto flex items-center gap-2">
         {ready && authenticated && me ? (
           <>
+            <Link
+              href="/rewards"
+              title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables"}
+              className="relative hidden sm:flex items-center gap-1.5 bg-panel2 border border-line rounded-xl px-3 py-1.5 hover:border-violet/60"
+            >
+              <ChipIcon className="text-lg" />
+              <span className="font-display text-lg text-white">{fmtChips(me.playChips)}</span>
+              {me.chipsClaimable && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
+            </Link>
             <Link href="/wallet" className="flex items-center gap-2 bg-panel2 border border-line rounded-xl px-3 py-1.5 hover:border-violet/60">
               <span className="text-[#2775ca] text-lg">●</span>
               <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>

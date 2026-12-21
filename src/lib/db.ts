@@ -128,6 +128,8 @@ create index if not exists earn_txs_user_idx on earn_txs (user_id, created_at de
 alter table users add column if not exists rep int not null default 0;
 alter table users add column if not exists tips_sent bigint not null default 0;
 alter table users add column if not exists tips_received bigint not null default 0;
+alter table users add column if not exists play_chips bigint not null default 0;
+alter table users add column if not exists last_free_chips date;
 alter table chat add column if not exists kind text not null default 'user';
 alter table chat add column if not exists meta jsonb;
 
@@ -223,6 +225,8 @@ export type UserRow = {
   earn_on: boolean;
   rep: number;
   tips_sent: number;
+  play_chips: number;
+  last_free_chips: string | null;
   tips_received: number;
   created_at: string;
 };

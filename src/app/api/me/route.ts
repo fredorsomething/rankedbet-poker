@@ -17,6 +17,8 @@ function publicMe(u: UserRow) {
     biggestPot: u.biggest_pot,
     dailyStreak: u.daily_streak,
     lastDaily: u.last_daily,
+    playChips: u.play_chips,
+    chipsClaimable: !u.last_free_chips || new Date(u.last_free_chips).toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10),
     owner: isOwner(u.username),
   };
 }

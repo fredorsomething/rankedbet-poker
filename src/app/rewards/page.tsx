@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useApp } from "@/components/Providers";
 import { Toast } from "@/components/ui";
+import { FreeChipsCard } from "@/components/FreeChips";
 import { XP, dailyRewardXp, levelProgress } from "@/lib/progression";
 
 export default function Rewards() {
@@ -74,6 +75,7 @@ export default function Rewards() {
           )}
         </div>
       </div>
+      <FreeChipsCard onResult={(msg, kind) => setToast({ msg, kind })} />
       {me && (
         <div className="panel p-5">
           <div className="font-display text-xl mb-2">Your progress</div>
@@ -101,6 +103,7 @@ export default function Rewards() {
           <li>🃏 <b>+{XP.handPlayed} XP</b> for every hand you&apos;re dealt</li>
           <li>🏆 <b>+{XP.handWon} XP</b> for every pot you win, plus <b>+{XP.perDollarWon} XP per $1</b> won (up to +{XP.maxPotBonus})</li>
           <li>🎁 <b>+50 to +250 XP</b> from daily rewards, growing with your streak</li>
+          <li>🟣 Free tables earn the hand XP above, without the per-$1 bonus</li>
         </ul>
       </div>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />

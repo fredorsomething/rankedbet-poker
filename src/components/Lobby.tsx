@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fmtUsd, type TableDef } from "@/lib/config";
+import { fmtUsd, isFree, type TableDef } from "@/lib/config";
+import { Chips, ChipsPair, FreeChipsCard } from "./FreeChips";
 import { useApp } from "./Providers";
-import { usePoll } from "./ui";
+import { Toast, usePoll } from "./ui";
 
 type LobbyTable = TableDef & {
   players: number;
@@ -15,6 +16,7 @@ type LobbyTable = TableDef & {
 };
 
 const TIER: Record<string, { label: string; color: string; grad: string }> = {
+  free: { label: "FREE CHIPS", color: "#a78bfa", grad: "from-violet-500/20" },
   micro: { label: "MICRO", color: "#4ade80", grad: "from-emerald-500/20" },
   low: { label: "LOW", color: "#22d3ee", grad: "from-cyan-500/20" },
   mid: { label: "MID", color: "#c084fc", grad: "from-purple-500/20" },
@@ -23,8 +25,16 @@ const TIER: Record<string, { label: string; color: string; grad: string }> = {
 
 export default function Lobby() {
   const { authenticated, login } = useApp();
-  const [data, setData] = useState<{ tables: LobbyTable[]; online: number; hands24h: number } | null>(null);
+  const [data, setData] = useState<{
+    tables: LobbyTable[];
+    online: number;
+    hands24h: number;
+  } | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [toast, setToast] = useState<{
+    msg: string;
+    kind: "ok" | "error";
+  } | null>(null);
 
   usePoll(async () => {
     const r = await fetch("/api/lobby", { cache: "no-store" }).then((x) => x.json());
@@ -32,7 +42,9 @@ export default function Lobby() {
   }, 4000);
 
   const tables = (data?.tables ?? []).filter((t) => filter === "all" || t.tier === filter || (filter === "hu" && t.maxSeats === 2));
-  const inPlay = (data?.tables ?? []).reduce((a, t) => a + t.inPlay, 0);
+  const real = tables.filter((t) => !isFree(t));
+  const free = tables.filter((t) => isFree(t));
+  const inPlay = (data?.tables ?? []).filter((t) => !isFree(t)).reduce((a, t) => a + t.inPlay, 0);
   const seated = (data?.tables ?? []).reduce((a, t) => a + t.players, 0);
 
   return (
@@ -47,10 +59,12 @@ export default function Lobby() {
               <span className="w-2 h-2 rounded-full bg-win" /> LIVE ON SOLANA · USDC
             </div>
             <h1 className="font-display text-4xl sm:text-5xl leading-[1.05]">
-              Poker with <span className="text-gold">no rake</span>,<br className="hidden sm:block" /> no KYC, no custody.
+              Poker with <span className="text-gold">no rake</span>,
+              <br className="hidden sm:block" /> no KYC, no custody.
             </h1>
             <p className="text-muted mt-3 max-w-xl">
-              Sign in, top up with card or crypto, sit down. When you leave a table your chips go straight back to <b className="text-white">your</b> wallet. Network fees are on us.
+              Sign in, top up with card or crypto, sit down. When you leave a table your chips go straight back to <b className="text-white">your</b> wallet.
+              Network fees are on us.
             </p>
             {!authenticated && (
               <button className="btn btn-green text-lg mt-5" onClick={login}>
@@ -72,76 +86,137 @@ export default function Lobby() {
       <div className="flex items-center gap-2 mb-4 overflow-x-auto no-scrollbar">
         {[
           ["all", "All rooms"],
+          ["free", "Free chips"],
           ["micro", "Micro"],
           ["low", "Low"],
           ["mid", "Mid"],
           ["high", "High roller"],
           ["hu", "Heads-up"],
         ].map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} className={`chip-btn !px-4 font-display !text-[14px] ${filter === k ? "!bg-gold/15 !border-gold/60 text-white" : ""}`}>
+          <button
+            key={k}
+            onClick={() => setFilter(k)}
+            className={`chip-btn !px-4 font-display !text-[14px] ${filter === k ? "!bg-gold/15 !border-gold/60 text-white" : ""}`}
+          >
             {l}
           </button>
         ))}
       </div>
 
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {tables.map((t) => {
-          const tier = TIER[t.tier];
-          const full = t.players >= t.maxSeats;
-          return (
-            <Link
-              key={t.id}
-              href={`/table/${t.id}`}
-              className={`group panel p-5 relative overflow-hidden hover:border-[#3a3e58] transition bg-gradient-to-br ${tier.grad} to-transparent`}
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-[11px] font-display tracking-wider" style={{ color: tier.color }}>
-                    {tier.label} · {t.maxSeats === 2 ? "HEADS-UP" : `${t.maxSeats}-MAX`}
-                  </div>
-                  <div className="font-display text-2xl mt-0.5">{t.name}</div>
-                  <div className="text-muted text-sm">{t.tagline}</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-display text-xl text-white">
-                    {fmtUsd(t.sb)}/{fmtUsd(t.bb)}
-                  </div>
-                  <div className="text-xs text-muted">blinds</div>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 mt-5">
-                {t.seats.map((s, i) => (
-                  <div
-                    key={i}
-                    title={s?.username}
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg border ${s ? "bg-panel2 border-[#3a3e58]" : "border-dashed border-line text-muted/40"}`}
-                  >
-                    {s ? s.avatar : "+"}
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between mt-5">
-                <div className="text-sm text-muted">
-                  Buy-in <span className="text-white font-semibold">{fmtUsd(t.minBuyin)}–{fmtUsd(t.maxBuyin)}</span>
-                  {t.inPlay > 0 && (
-                    <>
-                      {" "}· <span className="text-gold">{fmtUsd(t.inPlay)}</span> on table
-                    </>
-                  )}
-                </div>
-                <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-1.5 !px-4 text-sm`}>{full ? "Watch" : t.players ? "Join" : "Open"}</span>
-              </div>
-              {t.phase !== "waiting" && (
-                <div className="absolute top-3 right-1/2 translate-x-1/2 text-[10px] font-bold text-win bg-win/10 border border-win/30 rounded-full px-2 py-0.5">
-                  ● LIVE
-                </div>
-              )}
-            </Link>
-          );
-        })}
-        {!data && Array.from({ length: 6 }).map((_, i) => <div key={i} className="panel h-[210px] animate-pulse" />)}
-      </div>
+      {real.length > 0 && (
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {real.map((t) => (
+            <TableCard key={t.id} t={t} />
+          ))}
+        </div>
+      )}
+      {!data && (
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="panel h-[210px] animate-pulse" />
+          ))}
+        </div>
+      )}
+      {free.length > 0 && (
+        <section className={real.length ? "mt-8" : ""}>
+          <div className="flex items-end justify-between mb-3">
+            <div>
+              <h2 className="font-display text-2xl">Free tables</h2>
+              <p className="text-sm text-muted">Practise with free chips. They have no cash value and can&apos;t be withdrawn.</p>
+            </div>
+          </div>
+          <div className="mb-4">
+            <FreeChipsCard compact onResult={(msg, kind) => setToast({ msg, kind })} />
+          </div>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {free.map((t) => (
+              <TableCard key={t.id} t={t} />
+            ))}
+          </div>
+        </section>
+      )}
+      <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
     </div>
+  );
+}
+
+/** An amount in the table's currency: USDC as "$1.00", free chips with the chip icon. */
+function Amt({ t, v }: { t: TableDef; v: number }) {
+  return isFree(t) ? <Chips v={v} /> : <>{fmtUsd(v)}</>;
+}
+
+/** Blinds or a buy-in range, with a single chip icon at free tables. */
+function Pair({ t, a, b, sep = "/" }: { t: TableDef; a: number; b: number; sep?: string }) {
+  return isFree(t) ? (
+    <ChipsPair a={a} b={b} sep={sep} />
+  ) : (
+    <>
+      {fmtUsd(a)}
+      {sep}
+      {fmtUsd(b)}
+    </>
+  );
+}
+
+function TableCard({ t }: { t: LobbyTable }) {
+  const tier = TIER[t.tier];
+  const full = t.players >= t.maxSeats;
+  return (
+    <Link
+      href={`/table/${t.id}`}
+      className={`group panel p-5 relative overflow-hidden hover:border-[#3a3e58] transition bg-gradient-to-br ${tier.grad} to-transparent`}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-[11px] font-display tracking-wider" style={{ color: tier.color }}>
+            {tier.label} · {t.maxSeats === 2 ? "HEADS-UP" : `${t.maxSeats}-MAX`}
+          </div>
+          <div className="font-display text-2xl mt-0.5">{t.name}</div>
+          <div className="text-muted text-sm">{t.tagline}</div>
+        </div>
+        <div className="text-right">
+          <div className="font-display text-xl text-white">
+            <Pair t={t} a={t.sb} b={t.bb} />
+          </div>
+          <div className="text-xs text-muted">blinds</div>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 mt-5">
+        {t.seats.map((s, i) => (
+          <div
+            key={i}
+            title={s?.username}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg border ${s ? "bg-panel2 border-[#3a3e58]" : "border-dashed border-line text-muted/40"}`}
+          >
+            {s ? s.avatar : "+"}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between mt-5">
+        <div className="text-sm text-muted">
+          Buy-in{" "}
+          <span className="text-white font-semibold">
+            <Pair t={t} a={t.minBuyin} b={t.maxBuyin} sep="–" />
+          </span>
+          {t.inPlay > 0 && (
+            <>
+              {" "}
+              ·{" "}
+              <span className="text-gold">
+                <Amt t={t} v={t.inPlay} />
+              </span>{" "}
+              on table
+            </>
+          )}
+        </div>
+        <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-1.5 !px-4 text-sm`}>{full ? "Watch" : t.players ? "Join" : "Open"}</span>
+      </div>
+      {t.phase !== "waiting" && (
+        <div className="absolute top-3 right-1/2 translate-x-1/2 text-[10px] font-bold text-win bg-win/10 border border-win/30 rounded-full px-2 py-0.5">
+          ● LIVE
+        </div>
+      )}
+    </Link>
   );
 }
 

@@ -29,6 +29,8 @@ export type Me = {
   biggestPot: number;
   dailyStreak: number;
   lastDaily: string | null;
+  playChips: number;
+  chipsClaimable: boolean;
   owner: boolean;
 };
 

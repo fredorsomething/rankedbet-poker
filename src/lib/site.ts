@@ -13,7 +13,7 @@ export const SITE = {
     x: process.env.NEXT_PUBLIC_X_URL || "https://x.com/rankedbet",
     discord: process.env.NEXT_PUBLIC_DISCORD_URL || "https://discord.gg/HmJqfhvvyD",
   },
-  termsUpdated: "December 20, 2026",
+  termsUpdated: "December 21, 2026",
   privacyUpdated: "December 20, 2026",
   helpUrl: "https://www.begambleaware.org/",
 };

@@ -1,13 +1,19 @@
 import { body, handle, ok } from "@/lib/api";
 import { requireProfile, requireUser } from "@/lib/auth";
 import { completeBuyIn, prepareBuyIn } from "@/lib/payments";
+import { freeBuyIn, tableDef } from "@/lib/game";
+import { isFree } from "@/lib/config";
 
 /** Step 1: reserve a seat and get an unsigned USDC transfer (house pays the fee). */
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/tables/[id]/buyin">) => {
   const { id } = await ctx.params;
   const u = requireProfile(await requireUser(req));
   const b = await body<{ seat: number; amount: number }>(req);
-  return ok(await prepareBuyIn(u, id, Number(b.seat), Math.round(Number(b.amount))));
+  const seat = Number(b.seat);
+  const amount = Math.round(Number(b.amount));
+  // free-chip tables need no transaction: chips come off the player's chip balance
+  if (isFree(tableDef(id))) return ok(await freeBuyIn(u, id, seat, amount));
+  return ok(await prepareBuyIn(u, id, seat, amount));
 });
 
 /** Step 2: submit the wallet-signed transfer; we co-sign, broadcast and seat you. */

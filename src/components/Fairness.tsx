@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { EXPLORER_ADDR, TABLES, fmtUsd } from "@/lib/config";
+import { EXPLORER_ADDR, TABLES, fmtAmt, fmtUsd, isFree } from "@/lib/config";
 import { PlayingCard } from "./ui";
 
 type Hand = { hand_no: number; seed: string; seed_hash: string; board: string[]; pot: number; created_at: string; winners: { username: string; won: number; hand: string | null }[] | null };
@@ -39,7 +39,7 @@ async function deckFromSeed(seed: string) {
 
 export default function Fairness() {
   const params = useSearchParams();
-  const [table, setTable] = useState(params.get("table") || TABLES[0].id);
+  const [table, setTable] = useState(params.get("table") || TABLES.find((t) => !isFree(t))!.id);
   const [hands, setHands] = useState<Hand[] | null>(null);
   const [res, setRes] = useState<Reserves | null>(null);
   const [verify, setVerify] = useState<Record<number, { ok: boolean; deck: string[] }>>({});
@@ -122,7 +122,8 @@ export default function Fairness() {
                 <div className="text-sm flex-1 min-w-[160px]">
                   {h.winners?.map((w) => (
                     <div key={w.username}>
-                      <b>{w.username}</b> won {fmtUsd(Number(w.won))} {w.hand && <span className="text-muted">· {w.hand}</span>}
+                      <b>{w.username}</b> won {fmtAmt(Number(w.won), TABLES.find((t) => t.id === table)?.currency)}
+                      {TABLES.find((t) => t.id === table)?.currency === "chips" ? " chips" : ""} {w.hand && <span className="text-muted">· {w.hand}</span>}
                     </div>
                   ))}
                 </div>

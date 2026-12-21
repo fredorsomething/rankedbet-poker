@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fmtUsd } from "@/lib/config";
+import { fmtAmt, type Currency } from "@/lib/config";
 import { useApp } from "./Providers";
 import PnlChart, { type PnlPoint } from "./PnlChart";
 
@@ -48,17 +48,20 @@ export default function PlayerHistory({ username }: { username: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
+  const [mode, setMode] = useState<"usdc" | "free">("usdc");
+  const cur: Currency = mode === "free" ? "chips" : "usdc";
+  const f = (v: number, sign = false) => `${fmtAmt(v, cur, { sign })}${cur === "chips" ? " chips" : ""}`;
 
   useEffect(() => {
     let live = true;
     // signed in, so your own profile also gets the hole cards you didn't show
-    api<Data>(`/api/users/${encodeURIComponent(username)}/hands`)
+    api<Data>(`/api/users/${encodeURIComponent(username)}/hands${mode === "free" ? "?mode=free" : ""}`)
       .then((j) => live && setData(j))
       .catch((e) => live && setErr((e as Error).message || "Could not load hands"));
     return () => {
       live = false;
     };
-  }, [username, api, me?.username]);
+  }, [username, api, me?.username, mode]);
 
   if (err) return <div className="panel p-5 text-muted text-sm">{err}</div>;
   if (!data) return <div className="panel p-5 text-muted text-sm">Loading hand history…</div>;
@@ -78,31 +81,54 @@ export default function PlayerHistory({ username }: { username: string }) {
               Running total of hand results
               {pts.length > 0 && (
                 <>
-                  {" "}· {range === "all" ? "shown" : RANGES.find((r) => r.key === range)!.label.toLowerCase()}:{" "}
-                  <span className={windowNet >= 0 ? "text-win" : "text-lose"}>{fmtUsd(windowNet, { sign: true })}</span>
+                  {" "}
+                  · {range === "all" ? "shown" : RANGES.find((r) => r.key === range)!.label.toLowerCase()}:{" "}
+                  <span className={windowNet >= 0 ? "text-win" : "text-lose"}>{f(windowNet, true)}</span>
                 </>
               )}
               {capped && range === "all" && ` · latest ${data.series.length.toLocaleString()} hands`}
             </div>
           </div>
-          <div className="flex gap-1 rounded-xl bg-panel2 border border-line p-1">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                onClick={() => setRange(r.key)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold ${range === r.key ? "bg-gold text-[#2a1a00]" : "text-muted hover:text-white"}`}
-              >
-                {r.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-2">
+            <div className="flex gap-1 rounded-xl bg-panel2 border border-line p-1">
+              {(
+                [
+                  ["usdc", "USDC"],
+                  ["free", "Free chips"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  onClick={() => {
+                    if (k === mode) return;
+                    setData(null);
+                    setMode(k);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${mode === k ? "bg-violet text-white" : "text-muted hover:text-white"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1 rounded-xl bg-panel2 border border-line p-1">
+              {RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  onClick={() => setRange(r.key)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${range === r.key ? "bg-gold text-[#2a1a00]" : "text-muted hover:text-white"}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-        <PnlChart points={pts} />
+        <PnlChart points={pts} currency={cur} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-          <Mini label="Avg pot" value={fmtUsd(data.stats.avgPot)} />
-          <Mini label="Best hand" value={fmtUsd(data.stats.bestWin, { sign: true })} color="text-win" />
-          <Mini label="Worst hand" value={fmtUsd(data.stats.worstLoss, { sign: true })} color="text-lose" />
-          <Mini label="Hand P&L" value={fmtUsd(data.stats.net, { sign: true })} color={data.stats.net >= 0 ? "text-win" : "text-lose"} />
+          <Mini label="Avg pot" value={f(data.stats.avgPot)} />
+          <Mini label="Best hand" value={f(data.stats.bestWin, true)} color="text-win" />
+          <Mini label="Worst hand" value={f(data.stats.worstLoss, true)} color="text-lose" />
+          <Mini label="Hand P&L" value={f(data.stats.net, true)} color={data.stats.net >= 0 ? "text-win" : "text-lose"} />
         </div>
       </div>
 
@@ -139,12 +165,15 @@ export default function PlayerHistory({ username }: { username: string }) {
                         #{h.handNo} · {h.players}p
                       </span>
                       <div className="text-xs text-muted sm:hidden">
-                        {ago(h.at)} · pot {fmtUsd(h.pot)}
+                        {ago(h.at)} · pot {f(h.pot)}
                       </div>
                     </td>
                     <td className="px-2 py-2.5">
                       {h.hole?.length ? (
-                        <div className="flex gap-1" title={h.shown ? "Shown at showdown" : h.folded ? "Folded, only you can see these" : "Not shown, only you can see these"}>
+                        <div
+                          className="flex gap-1"
+                          title={h.shown ? "Shown at showdown" : h.folded ? "Folded, only you can see these" : "Not shown, only you can see these"}
+                        >
                           {h.hole.map((c) => (
                             <MiniCard key={c} card={c} dim={!h.shown} />
                           ))}
@@ -164,11 +193,11 @@ export default function PlayerHistory({ username }: { username: string }) {
                         <span className="text-xs text-muted">Preflop</span>
                       )}
                     </td>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">{fmtUsd(h.pot)}</td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">{f(h.pot)}</td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap">
                       <div className={`font-semibold ${h.net > 0 ? "text-win" : h.net < 0 ? "text-lose" : "text-muted"}`}>
                         {h.won ? "Won " : h.net < 0 ? "Lost " : ""}
-                        {fmtUsd(h.net, { sign: true })}
+                        {f(h.net, true)}
                       </div>
                       {h.handName && <div className="text-xs text-muted">{h.handName}</div>}
                     </td>

@@ -1,7 +1,7 @@
 import { bad, handle, ok } from "@/lib/api";
 import { authUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { TABLES } from "@/lib/config";
+import { TABLES, isFree } from "@/lib/config";
 
 const MAX_SERIES = 1000;
 const RECENT = 30;
@@ -32,6 +32,9 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
   const match = JSON.stringify([{ userId: u.id }]);
   // Your own cards are always yours to see; other people's only if they were shown at showdown.
   const self = (await authUserId(req)) === u.id;
+  // USDC and free-chip hands are never mixed: ?mode=free shows the free tables
+  const free = new URL(req.url).searchParams.get("mode") === "free";
+  const ids = TABLES.filter((t) => isFree(t) === free).map((t) => t.id);
 
   const rows = await sql<Row[]>`
     select h.id, h.table_id, h.hand_no, h.seed_hash, h.board, h.pot, h.created_at,
@@ -41,7 +44,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
       p->>'handName' as hand_name,
       p->'hole' as hole, (p->>'shown')::boolean as shown, (p->>'folded')::boolean as folded
     from hands h, jsonb_array_elements(h.players) p
-    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id}
+    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})
     order by h.id desc limit ${MAX_SERIES}`;
 
   const [agg] = await sql<{ n: number; avg_pot: number; best_win: number; worst_loss: number; net: number }[]>`
@@ -51,7 +54,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
       coalesce(min((p->>'won')::bigint - (p->>'contributed')::bigint), 0)::bigint as worst_loss,
       coalesce(sum((p->>'won')::bigint - (p->>'contributed')::bigint), 0)::bigint as net
     from hands h, jsonb_array_elements(h.players) p
-    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id}`;
+    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})`;
 
   const tableName = (id: string) => TABLES.find((t) => t.id === id)?.name ?? id;
   const asc = [...rows].reverse();
@@ -63,6 +66,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
   });
 
   return ok({
+    currency: free ? "chips" : "usdc",
     stats: {
       hands: agg.n,
       avgPot: Math.round(agg.avg_pot),
