@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from "react";
 import { ACTION_MS, CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
 import { evaluate } from "@/lib/poker/evaluator";
@@ -15,6 +15,9 @@ import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize
 type Resp = { view: TableView; serverTime: number };
 type Seat = NonNullable<TableView["seats"][number]>;
 type CardSize = keyof typeof CARD_DIMS;
+/** Something to do automatically when your turn comes, picked while you wait. */
+type PreKind = "fold" | "checkfold" | "check" | "call" | "callany";
+type Pre = { kind: PreKind; hand: number; phase: string; amount: number };
 /** page: /table/[id]. multi: the big table in the multi-table view. tile: one table in the multi-table grid. */
 export type Variant = "page" | "multi" | "tile";
 
@@ -127,6 +130,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   const [buyinSeat, setBuyinSeat] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [pre, setPre] = useState<Pre | null>(null);
   const [stageRef, size] = useSize<HTMLDivElement>();
   const now = useNow(200);
 
@@ -237,6 +241,47 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
     return evaluate(cards).name;
   }, [myHole, board]);
   const handLabel = settings.handStrength && me_ && !me_.folded ? myHand : null;
+
+  // pre-actions: only for the betting round they were picked in, and only while the bet you'd face is unchanged
+  const betting = !!view && ["preflop", "flop", "turn", "river"].includes(view.phase);
+  const canPre = !!me_ && betting && me_.status === "active" && me_.inHand && !me_.folded && !me_.allIn && !myTurn;
+  const facing = me_ && view ? Math.min(Math.max(0, view.currentBet - me_.bet), me_.stack) : 0;
+  const preOn =
+    canPre &&
+    pre &&
+    pre.hand === view!.handNo &&
+    pre.phase === view!.phase &&
+    (pre.kind === "check" ? facing === 0 : pre.kind === "call" ? facing === pre.amount : true)
+      ? pre.kind
+      : null;
+  const firePre = useEffectEvent((legal: NonNullable<TableView["legal"]>) => {
+    const p = pre;
+    setPre(null);
+    if (!p || !view || p.hand !== view.handNo || p.phase !== view.phase) return;
+    const action =
+      p.kind === "fold" || p.kind === "checkfold"
+        ? legal.canCheck
+          ? "check"
+          : "fold"
+        : p.kind === "check"
+          ? legal.canCheck
+            ? "check"
+            : null
+          : p.kind === "call"
+            ? !legal.canCheck && legal.toCall === p.amount
+              ? "call"
+              : null
+            : legal.canCheck
+              ? "check"
+              : "call";
+    if (action) void doAction(action);
+  });
+  const legalNow = view?.legal ?? null;
+  useEffect(() => {
+    if (!legalNow || !pre) return;
+    const t = setTimeout(() => firePre(legalNow), 120);
+    return () => clearTimeout(t);
+  }, [legalNow, pre]);
 
   // a beep and a tab-title nudge when it becomes your turn
   useEffect(() => {
@@ -492,38 +537,86 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
               ) : (
                 <div className={`panel h-full flex items-center gap-2 ${tile ? "px-2.5 py-1.5 text-xs" : "px-3 sm:px-4 py-2.5 text-sm"}`}>
                   {me_ ? (
-                    <>
-                      <div className="min-w-0">
-                        <div className="text-muted leading-snug">
-                          {me_.status === "sitout"
-                            ? "You're sitting out."
-                            : me_.status === "reserved"
-                              ? "Buying in…"
-                              : me_.inHand && !me_.folded
-                                ? "Waiting for your turn…"
-                                : "Waiting for the next hand…"}
+                    <div className={`flex-1 min-w-0 h-full flex flex-col justify-center ${tile ? "gap-1" : "gap-2"}`}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="min-w-0">
+                          <div className="text-muted leading-snug">
+                            {me_.status === "sitout"
+                              ? "You're sitting out."
+                              : me_.status === "reserved"
+                                ? "Buying in…"
+                                : me_.inHand && !me_.folded
+                                  ? "Waiting for your turn…"
+                                  : "Waiting for the next hand…"}
+                          </div>
+                          {handLabel && <div className={`font-display text-gold ${tile ? "text-sm" : "text-lg"} leading-tight truncate`}>{handLabel}</div>}
                         </div>
-                        {handLabel && <div className={`font-display text-gold ${tile ? "text-sm" : "text-lg"} leading-tight truncate`}>{handLabel}</div>}
+                        <div className="ml-auto shrink-0">
+                          {me_.status === "sitout" && (
+                            <button
+                              className={`btn btn-green whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
+                              onClick={() => sitout(false)}
+                            >
+                              I&apos;m back
+                            </button>
+                          )}
+                          {me_.status === "active" && (
+                            <button
+                              className={`btn btn-dark whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
+                              onClick={() => sitout(true)}
+                            >
+                              Sit out
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="ml-auto shrink-0">
-                        {me_.status === "sitout" && (
-                          <button
-                            className={`btn btn-green whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
-                            onClick={() => sitout(false)}
-                          >
-                            I&apos;m back
-                          </button>
-                        )}
-                        {me_.status === "active" && (
-                          <button
-                            className={`btn btn-dark whitespace-nowrap ${tile ? "!py-1 !px-2.5 text-xs" : "!py-1.5 text-sm"}`}
-                            onClick={() => sitout(true)}
-                          >
-                            Sit out
-                          </button>
-                        )}
-                      </div>
-                    </>
+                      {canPre && (
+                        <div className={`grid grid-cols-3 gap-1.5 shrink-0 ${tile ? "h-7" : "h-9"}`}>
+                          {(facing > 0
+                            ? ([
+                                ["fold", "Fold"],
+                                [
+                                  "call",
+                                  <>
+                                    Call <Money v={facing} />
+                                  </>,
+                                ],
+                                ["callany", "Call any"],
+                              ] as [PreKind, React.ReactNode][])
+                            : ([
+                                ["checkfold", "Check/Fold"],
+                                ["check", "Check"],
+                                ["callany", "Call any"],
+                              ] as [PreKind, React.ReactNode][])
+                          ).map(([k, label]) => {
+                            const on = preOn === k;
+                            return (
+                              <button
+                                key={k}
+                                type="button"
+                                aria-pressed={on}
+                                title="Do this automatically when it's your turn"
+                                onClick={() => setPre(on ? null : { kind: k, hand: view!.handNo, phase: view!.phase, amount: facing })}
+                                className={`flex items-center justify-center gap-1.5 min-w-0 rounded-lg border px-1.5 font-semibold whitespace-nowrap transition-colors ${
+                                  tile ? "text-[11px]" : "text-xs sm:text-sm"
+                                } ${on ? "border-gold bg-gold/15 text-white" : "border-line bg-panel2 text-[#c9cbe0] hover:text-white hover:border-[#3a3f58]"}`}
+                              >
+                                <span
+                                  className={`shrink-0 w-3.5 h-3.5 rounded-[4px] border-2 grid place-items-center ${on ? "border-gold bg-gold" : "border-white/35"}`}
+                                >
+                                  {on && (
+                                    <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none" aria-hidden>
+                                      <path d="M2 6.5 5 9l5-6" stroke="#2a1a00" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  )}
+                                </span>
+                                <span className="truncate">{label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   ) : authenticated ? (
                     <div className="text-muted leading-snug">
                       Pick an open <b className="text-white">SIT</b> spot to buy in.{" "}

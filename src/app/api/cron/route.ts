@@ -2,6 +2,7 @@ import { PublicKey, SystemProgram, Transaction, VersionedTransaction } from "@so
 import { bad, handle, ok } from "@/lib/api";
 import { tickDueTables } from "@/lib/game";
 import { reconcile } from "@/lib/payments";
+import { db } from "@/lib/db";
 import { buildUserTx, connection, escrow } from "@/lib/solana";
 import { depositIxs, loadReserve, redeemIxs, reserveBlocked, supplyApy, usdcToCtokens } from "@/lib/earn";
 import { USDC_MINT } from "@/lib/config";
@@ -40,6 +41,14 @@ export const GET = handle(async (req: Request) => {
     );
     const signed = await e.sign(tx);
     return ok({ signer: e.kind, escrow: e.address.toBase58(), signatureValid: signed.verifySignatures() });
+  }
+  if (new URL(req.url).searchParams.get("selftest") === "earnlog") {
+    // Recent savings moves and why any failed (admin only).
+    const sql = await db();
+    const rows = await sql`
+      select e.kind, e.amount, e.status, e.error, e.created_at, u.wallet
+      from earn_txs e join users u on u.id = e.user_id order by e.created_at desc limit 15`;
+    return ok({ rows });
   }
   if (new URL(req.url).searchParams.get("selftest") === "earn") {
     // Read the Kamino reserve; with part=roundtrip also simulate (never send) a deposit + redeem.
