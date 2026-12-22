@@ -210,6 +210,41 @@ export function TranslateLoader() {
       if (ref && ref.parentNode !== this) return node;
       return ins.call(this, node, ref) as T;
     };
+    // Numbers and live values stay as they are: amounts keep their USDC/chip form, and React can keep
+    // updating them (the translator replaces the text nodes it touches, which freezes live values).
+    // Text with a currency sign, no letters at all, or mostly a number ("3.00% APY", "6-max") gets translate="no". Only the
+    // attribute is set, never the class, so React re-rendering className doesn't undo it.
+    const LETTER = /\p{L}/u;
+    const MONEY = /[$€£¥₴…]/;
+    const numeric = (t: string) => /\d/.test(t) && (t.match(/\p{L}/gu) ?? []).length <= 4;
+    const mark = (e: Element) => {
+      if (e.hasAttribute("translate") || e.closest('[translate="no"], .notranslate')) return;
+      for (const n of e.childNodes) {
+        if (n.nodeType !== 3) continue;
+        const t = (n.nodeValue ?? "").trim();
+        if (t && (!LETTER.test(t) || MONEY.test(t) || numeric(t))) {
+          e.setAttribute("translate", "no");
+          return;
+        }
+      }
+    };
+    const scan = (n: Node) => {
+      if (n.nodeType === 3) {
+        if (n.parentElement) mark(n.parentElement);
+      } else if (n.nodeType === 1) {
+        mark(n as Element);
+        (n as Element).querySelectorAll("*").forEach(mark);
+      }
+    };
+    scan(document.body);
+    // registered before the translator's own observer, so new content is marked before it's translated
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (m.type === "characterData") scan(m.target);
+        else m.addedNodes.forEach(scan);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
     const el = document.createElement("div");
     el.id = "gt-el";
     el.style.display = "none";
