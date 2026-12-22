@@ -1,10 +1,10 @@
 import { handle, ok } from "@/lib/api";
 import { db } from "@/lib/db";
-import { tableDef } from "@/lib/game";
+import { getDef } from "@/lib/game";
 
 export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/tables/[id]/hands">) => {
   const { id } = await ctx.params;
-  tableDef(id);
+  await getDef(id);
   const sql = await db();
   const hands = await sql`
     select h.hand_no, h.seed, h.seed_hash, h.board, h.pot, h.created_at,

@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { DAILY_CHIPS, fmtChips, fmtUsd, isFree, type TableDef } from "@/lib/config";
-import { Chips, ChipsPair, useFreeChips } from "./FreeChips";
-import { UsdcPair } from "./Usdc";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { DAILY_CHIPS, FREE_STAKES, GAME_NAMES, STAKES, fmtChips, fmtUsd, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
+import { Chips, ChipIcon, ChipsPair, useFreeChips } from "./FreeChips";
+import { UsdcIcon, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
 import { ContinuePlaying } from "./MyTables";
-import { Toast, usePoll } from "./ui";
+import { Modal, Toast, usePoll } from "./ui";
+import { IconCopy, IconLock, IconPlus } from "@tabler/icons-react";
 
 type LobbyTable = TableDef & {
   players: number;
@@ -16,21 +18,59 @@ type LobbyTable = TableDef & {
   phase: string;
   handNo: number;
 };
+type Room = TableDef & { players: number };
 
-const FILTERS = [
-  ["all", "All"],
-  ["micro", "Micro"],
-  ["low", "Low"],
-  ["mid", "Mid"],
-  ["high", "High"],
-  ["hu", "Heads-up"],
+const MODE_KEY = "rb:lobbyMode";
+const GAMES = [
+  ["all", "All games"],
+  ["nlh", "Hold'em"],
+  ["plo", "Omaha"],
 ] as const;
+const SIZES = [
+  ["all", "Any size"],
+  ["6", "6-max"],
+  ["2", "Heads-up"],
+] as const;
+
+export const roomLink = (id: string) => `${typeof window === "undefined" ? "https://rankedbet.com" : window.location.origin}/table/${id}`;
+
+/** Two- or three-way switch used across the lobby toolbar. */
+function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, React.ReactNode])[] }) {
+  return (
+    <div className="flex p-0.5 rounded-lg bg-panel2 border border-line shrink-0">
+      {options.map(([k, l]) => (
+        <button
+          key={k}
+          onClick={() => onChange(k)}
+          className={`px-2.5 sm:px-3 h-8 rounded-md text-[13px] font-medium whitespace-nowrap flex items-center gap-1.5 ${
+            value === k ? "bg-white/[.12] text-white" : "text-muted hover:text-white"
+          }`}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function Lobby() {
   const { authenticated, login } = useApp();
+  const router = useRouter();
   const [data, setData] = useState<{ tables: LobbyTable[]; online: number; hands24h: number } | null>(null);
-  const [filter, setFilter] = useState<string>("all");
+  const [mode, setModeState] = useState<Currency>("usdc");
+  const [game, setGame] = useState<"all" | Game>("all");
+  const [size, setSize] = useState<"all" | "6" | "2">("all");
+  const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => localStorage.getItem(MODE_KEY) === "chips" && setModeState("chips"), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const setMode = (m: Currency) => {
+    setModeState(m);
+    localStorage.setItem(MODE_KEY, m);
+  };
 
   usePoll(async () => {
     const r = await fetch("/api/lobby", { cache: "no-store" }).then((x) => x.json());
@@ -38,40 +78,44 @@ export default function Lobby() {
   }, 4000);
 
   const all = data?.tables ?? [];
-  const match = (t: LobbyTable) => filter === "all" || t.tier === filter || (filter === "hu" && t.maxSeats === 2);
-  const real = all.filter((t) => !isFree(t) && match(t));
-  const free = all.filter((t) => isFree(t) && (filter === "all" || (filter === "hu" && t.maxSeats === 2)));
+  const shown = all.filter((t) => t.currency === mode && (game === "all" || t.game === game) && (size === "all" || String(t.maxSeats) === size));
   const inPlay = all.filter((t) => !isFree(t)).reduce((a, t) => a + t.inPlay, 0);
   const seated = all.reduce((a, t) => a + t.players, 0);
 
   return (
-    <div className="p-4 sm:p-6 max-w-[1100px] mx-auto">
-      {!authenticated && (
-        <div className="panel flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4 mb-5">
-          <div className="flex-1">
-            <div className="font-display text-xl">No rake. No KYC.</div>
-            <div className="text-sm text-muted">USDC poker on Solana. Your balance stays in your own wallet.</div>
-          </div>
-          <button className="btn btn-green" onClick={login}>
-            Sign in to play
-          </button>
-        </div>
-      )}
+    <div className="p-3 sm:p-6 max-w-[1100px] mx-auto">
+      <Hero
+        onPlay={() => {
+          if (!authenticated) return login();
+          // quick seat: the busiest table with a free seat in the current mode
+          const open = all.filter((t) => t.currency === mode && t.players < t.maxSeats).sort((x, y) => y.players - x.players);
+          if (open[0]) router.push(`/table/${open[0].id}`);
+        }}
+      />
       <ContinuePlaying />
 
-      <div className="flex items-center gap-3 mb-3">
-        <div className="flex gap-1 overflow-x-auto no-scrollbar">
-          {FILTERS.map(([k, l]) => (
-            <button
-              key={k}
-              onClick={() => setFilter(k)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${filter === k ? "bg-white/10 text-white" : "text-muted hover:text-white"}`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-        <div className="ml-auto hidden md:flex items-center gap-4 text-[13px] text-muted whitespace-nowrap">
+      <div className="flex items-center gap-2 mb-2.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">
+        <Seg
+          value={mode}
+          onChange={setMode}
+          options={[
+            [
+              "usdc",
+              <>
+                <UsdcIcon /> Cash
+              </>,
+            ],
+            [
+              "chips",
+              <>
+                <ChipIcon /> Free
+              </>,
+            ],
+          ]}
+        />
+        <Seg value={game} onChange={setGame} options={GAMES} />
+        <Seg value={size} onChange={setSize} options={SIZES} />
+        <div className="ml-auto hidden lg:flex items-center gap-4 text-[13px] text-muted whitespace-nowrap">
           <span>
             <b className="text-white font-medium">{data?.online ?? "…"}</b> online
           </span>
@@ -84,37 +128,66 @@ export default function Lobby() {
         </div>
       </div>
 
-      {!data ? <div className="panel h-[360px] animate-pulse" /> : real.length > 0 && <TableList tables={real} />}
+      {mode === "chips" && <FreeClaim onResult={(msg, kind) => setToast({ msg, kind })} />}
 
-      {free.length > 0 && (
-        <section className="mt-7">
-          <div className="flex items-center gap-3 mb-2">
-            <h2 className="font-display text-lg">Free tables</h2>
-            <span className="text-xs text-muted max-sm:hidden">Play money, no cash value</span>
-            <FreeClaim onResult={(msg, kind) => setToast({ msg, kind })} />
-          </div>
-          <TableList tables={free} />
-        </section>
+      {!data ? (
+        <div className="panel h-[360px] animate-pulse" />
+      ) : shown.length ? (
+        <TableList tables={shown} />
+      ) : (
+        <div className="panel py-10 text-center text-muted text-sm">No tables match.</div>
       )}
+
+      <PrivateRooms onCreate={() => (authenticated ? setCreating(true) : login())} onError={(msg) => setToast({ msg, kind: "error" })} />
+      <CreateRoom open={creating} onClose={() => setCreating(false)} defaultCurrency={mode} />
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
     </div>
   );
 }
 
+const BANNER_W = [640, 1080, 1600, 2000];
+const srcset = (ext: string) => BANNER_W.map((w) => `/banner/lobby-${w}.${ext} ${w}w`).join(", ");
+
+/** Lobby banner with a Play now button on its lower left. AVIF with a WebP fallback, sized to the screen. */
+function Hero({ onPlay }: { onPlay: () => void }) {
+  return (
+    <div className="hero relative mb-4 overflow-hidden rounded-2xl border border-line bg-[#2a1160]" style={{ aspectRatio: "2000 / 711" }}>
+      <picture>
+        <source type="image/avif" srcSet={srcset("avif")} sizes="(min-width: 1100px) 1052px, 100vw" />
+        <source type="image/webp" srcSet={srcset("webp")} sizes="(min-width: 1100px) 1052px, 100vw" />
+        <img
+          src="/banner/lobby-1080.webp"
+          alt="RankedBet Poker"
+          width={2000}
+          height={711}
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      </picture>
+      <button onClick={onPlay} className="hero-play absolute">
+        PLAY NOW
+      </button>
+    </div>
+  );
+}
+
 /** Blinds or a buy-in range, in the table's currency. */
-function Pair({ t, a, b, sep = "/" }: { t: TableDef; a: number; b: number; sep?: string }) {
+function Pair({ t, a, b, sep = "/" }: { t: { currency: Currency }; a: number; b: number; sep?: string }) {
   return isFree(t) ? <ChipsPair a={a} b={b} sep={sep} /> : <UsdcPair a={a} b={b} sep={sep} />;
 }
+
+const COLS = "grid grid-cols-[1fr_auto_auto] sm:grid-cols-[1.3fr_1fr_1.2fr_1fr_auto] gap-x-3 sm:gap-x-4";
 
 function TableList({ tables }: { tables: LobbyTable[] }) {
   return (
     <div className="panel overflow-hidden">
-      <div className="grid grid-cols-[1fr_auto_auto] sm:grid-cols-[1.2fr_1fr_1.2fr_1fr_auto] gap-x-4 px-4 py-2 text-[11px] uppercase tracking-wide text-muted border-b border-line">
+      <div className={`${COLS} px-3 sm:px-4 py-2 text-[11px] uppercase tracking-wide text-muted border-b border-line`}>
         <span>Table</span>
         <span className="max-sm:hidden">Blinds</span>
         <span className="max-sm:hidden">Buy-in</span>
         <span>Players</span>
-        <span className="w-[68px]" />
+        <span className="w-[60px]" />
       </div>
       {tables.map((t) => (
         <Row key={t.id} t={t} />
@@ -129,15 +202,16 @@ function Row({ t }: { t: LobbyTable }) {
   return (
     <Link
       href={`/table/${t.id}`}
-      className="grid grid-cols-[1fr_auto_auto] sm:grid-cols-[1.2fr_1fr_1.2fr_1fr_auto] gap-x-4 items-center px-4 py-3 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors"
+      className={`${COLS} items-center px-3 sm:px-4 py-2.5 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-white truncate">{t.name}</span>
           {live && <span className="w-1.5 h-1.5 rounded-full bg-win shrink-0" title="Hand in progress" />}
         </div>
-        <div className="text-xs text-muted">
-          {t.maxSeats === 2 ? "Heads-up" : `${t.maxSeats}-max`}
+        <div className="text-xs text-muted truncate">
+          <span className="max-sm:hidden">{t.game === "plo" ? "Omaha" : "Hold'em"} · </span>
+          {t.maxSeats === 2 ? "HU" : `${t.maxSeats}-max`}
           <span className="sm:hidden">
             {" "}
             · <Pair t={t} a={t.sb} b={t.bb} />
@@ -151,7 +225,7 @@ function Row({ t }: { t: LobbyTable }) {
         <Pair t={t} a={t.minBuyin} b={t.maxBuyin} sep="–" />
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex gap-1">
+        <div className="flex gap-1 max-[380px]:hidden">
           {t.seats.map((s, i) => (
             <span key={i} title={s?.username} className={`w-2 h-2 rounded-full ${s ? "bg-win" : "bg-white/12"}`} />
           ))}
@@ -160,33 +234,225 @@ function Row({ t }: { t: LobbyTable }) {
           {t.players}/{t.maxSeats}
         </span>
       </div>
-      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-1 !px-0 w-[68px] text-sm`}>{full ? "Watch" : "Join"}</span>
+      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-1 !px-0 w-[60px] text-sm`}>{full ? "Watch" : "Join"}</span>
     </Link>
   );
 }
 
-/** Daily free-chip claim, inline next to the free tables heading. */
+/** Daily free-chip claim, shown above the free tables. */
 function FreeClaim({ onResult }: { onResult: (msg: string, kind: "ok" | "error") => void }) {
   const { chips, claimable, signedIn, claim, busy } = useFreeChips();
   return (
-    <div className="ml-auto flex items-center gap-2.5">
-      {signedIn && <Chips v={chips} className="text-sm text-white font-medium" />}
-      {(!signedIn || claimable) && (
-        <button
-          className="btn btn-violet !py-1 !px-3 text-sm"
-          disabled={busy}
-          onClick={async () => {
-            try {
-              const r = await claim();
-              if (r) onResult(`+${fmtChips(r.claimed)} free chips`, "ok");
-            } catch (e) {
-              onResult((e as Error).message, "error");
-            }
-          }}
-        >
-          {busy ? "Claiming…" : `Claim ${fmtChips(DAILY_CHIPS)}`}
-        </button>
-      )}
+    <div className="flex items-center gap-2.5 mb-2.5 px-1 text-sm text-muted">
+      <span>Play money, no cash value.</span>
+      <div className="ml-auto flex items-center gap-2.5">
+        {signedIn && <Chips v={chips} className="text-white font-medium" />}
+        {(!signedIn || claimable) && (
+          <button
+            className="btn btn-violet !py-1 !px-3 text-sm"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                const r = await claim();
+                if (r) onResult(`+${fmtChips(r.claimed)} free chips`, "ok");
+              } catch (e) {
+                onResult((e as Error).message, "error");
+              }
+            }}
+          >
+            {busy ? "Claiming…" : `Claim ${fmtChips(DAILY_CHIPS)}`}
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Private tables: create one, join one by code, and the ones you've made. */
+function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (msg: string) => void }) {
+  const { api, authenticated } = useApp();
+  const router = useRouter();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  usePoll(
+    async () => {
+      if (!authenticated) return setRooms([]);
+      const r = await api<{ rooms: Room[] }>("/api/rooms").catch(() => null);
+      if (r) setRooms(r.rooms);
+    },
+    10_000,
+    [authenticated],
+  );
+
+  const join = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api<{ room: TableDef }>(`/api/rooms?code=${encodeURIComponent(code.trim())}`);
+      router.push(`/table/${r.room.id}`);
+    } catch (err) {
+      onError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  const copy = async (id: string) => {
+    await navigator.clipboard.writeText(roomLink(id)).catch(() => {});
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  return (
+    <section className="mt-6">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2 flex items-center gap-1.5">
+        <IconLock size={14} /> Private tables
+      </h2>
+      <div className="panel p-3 flex flex-col sm:flex-row gap-2">
+        <button className="btn btn-violet shrink-0" onClick={onCreate}>
+          <IconPlus size={16} stroke={2.4} /> Create table
+        </button>
+        <form onSubmit={join} className="flex gap-2 flex-1">
+          <input
+            className="input flex-1 min-w-0 uppercase tracking-[.2em] font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:font-normal"
+            placeholder="Enter a code"
+            maxLength={8}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+            autoCapitalize="characters"
+            autoComplete="off"
+          />
+          <button className="btn btn-dark shrink-0" disabled={busy || code.length < 6}>
+            {busy ? "…" : "Join"}
+          </button>
+        </form>
+      </div>
+      {rooms.length > 0 && (
+        <div className="panel overflow-hidden mt-2">
+          {rooms.map((r) => (
+            <div key={r.id} className="flex items-center gap-3 px-3 sm:px-4 py-2.5 border-b border-line last:border-b-0">
+              <Link href={`/table/${r.id}`} className="min-w-0 flex-1">
+                <div className="font-semibold truncate">{r.name}</div>
+                <div className="text-xs text-muted flex items-center gap-1.5">
+                  <Pair t={r} a={r.sb} b={r.bb} /> · {r.players}/{r.maxSeats} seated
+                </div>
+              </Link>
+              <span className="font-mono font-semibold tracking-widest text-sm text-white/90">{r.code}</span>
+              <button className="icon-btn" title="Copy invite link" onClick={() => copy(r.id)}>
+                {copied === r.id ? <span className="text-xs text-win px-1">Copied</span> : <IconCopy size={16} />}
+              </button>
+              <Link href={`/table/${r.id}`} className="btn btn-green !py-1 !px-3 text-sm">
+                Open
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CreateRoom({ open, onClose, defaultCurrency }: { open: boolean; onClose: () => void; defaultCurrency: Currency }) {
+  const { api } = useApp();
+  const router = useRouter();
+  const [game, setGame] = useState<Game>("nlh");
+  const [currency, setCurrency] = useState<Currency | null>(null);
+  const [stake, setStake] = useState<string | null>(null);
+  const [seats, setSeats] = useState<"6" | "2">("6");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const cur = currency ?? defaultCurrency;
+  const stakes = cur === "chips" ? FREE_STAKES : STAKES;
+  const st = stakes.some((x) => x.key === stake) ? stake! : stakes[cur === "chips" ? 0 : 2].key;
+  const preview = makeDef({ id: "x", game, currency: cur, stake: st, seats: Number(seats) })!;
+
+  const create = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ room: TableDef }>("/api/rooms", { method: "POST", json: { game, currency: cur, stake: st, seats: Number(seats) } });
+      router.push(`/table/${r.room.id}`);
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = "text-xs text-muted mb-1.5";
+  return (
+    <Modal open={open} onClose={onClose} title="Private table">
+      <div className="space-y-4">
+        <div>
+          <div className={label}>Game</div>
+          <Seg
+            value={game}
+            onChange={setGame}
+            options={[
+              ["nlh", GAME_NAMES.nlh],
+              ["plo", GAME_NAMES.plo],
+            ]}
+          />
+        </div>
+        <div className="flex gap-6">
+          <div>
+            <div className={label}>Play for</div>
+            <Seg
+              value={cur}
+              onChange={setCurrency}
+              options={[
+                [
+                  "usdc",
+                  <>
+                    <UsdcIcon /> USDC
+                  </>,
+                ],
+                [
+                  "chips",
+                  <>
+                    <ChipIcon /> Free chips
+                  </>,
+                ],
+              ]}
+            />
+          </div>
+          <div>
+            <div className={label}>Seats</div>
+            <Seg
+              value={seats}
+              onChange={setSeats}
+              options={[
+                ["6", "6-max"],
+                ["2", "Heads-up"],
+              ]}
+            />
+          </div>
+        </div>
+        <div>
+          <div className={label}>Blinds</div>
+          <div className="flex flex-wrap gap-1.5">
+            {stakes.map((x) => (
+              <button
+                key={x.key}
+                onClick={() => setStake(x.key)}
+                className={`px-3 h-8 rounded-lg border text-[13px] font-medium ${st === x.key ? "border-gold bg-gold/10 text-white" : "border-line bg-panel2 text-muted hover:text-white"}`}
+              >
+                <Pair t={{ currency: cur }} a={x.sb} b={x.bb} />
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-muted mt-2 flex items-center gap-1">
+            Buy-in <Pair t={preview} a={preview.minBuyin} b={preview.maxBuyin} sep="–" />
+          </div>
+        </div>
+        {err && <div className="text-sm text-[#ff8a8a]">{err}</div>}
+        <button className="btn btn-green w-full" onClick={create} disabled={busy}>
+          {busy ? "Creating…" : "Create and get link"}
+        </button>
+      </div>
+    </Modal>
   );
 }

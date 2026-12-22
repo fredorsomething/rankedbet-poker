@@ -225,3 +225,12 @@ export function Toast({ msg, kind = "error", onDone }: { msg: string | null; kin
     </div>
   );
 }
+
+/** Faint "rankedbet.com" mark for anything people screenshot: tables, charts, profiles. */
+export function Watermark({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden className={`pointer-events-none select-none absolute font-bold tracking-tight whitespace-nowrap leading-none ${className}`}>
+      rankedbet<span className="opacity-80">.com</span>
+    </span>
+  );
+}

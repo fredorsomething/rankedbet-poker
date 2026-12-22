@@ -26,7 +26,7 @@ import {
   solBalance,
   usdcBalance,
 } from "./solana";
-import { TABLES, isFree } from "./config";
+import { TABLES } from "./config";
 import type { TableState } from "./poker/engine";
 
 type Profile = UserRow & { username: string; wallet: string };
@@ -366,8 +366,9 @@ export async function reconcile(force = false) {
 export async function reserves() {
   const sql = await db();
   const e = await escrow();
-  const usdcTables = TABLES.filter((t) => !isFree(t)).map((t) => t.id);
-  const tables = await sql<{ state: TableState }[]>`select state from poker_tables where id = any(${usdcTables})`;
+  // every USDC table, private rooms included, counts towards what the escrow owes
+  const tables = await sql<{ state: TableState }[]>`
+    select state from poker_tables where coalesce(def->>'currency', 'usdc') = 'usdc'`;
   let inPlay = 0;
   for (const { state } of tables) {
     const betting = ["preflop", "flop", "turn", "river"].includes(state.phase);

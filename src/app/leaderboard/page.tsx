@@ -56,6 +56,7 @@ export default function Leaderboard() {
           </button>
         ))}
       </div>
+      <div className="flex justify-end -mt-1 mb-1.5 pr-1 text-[12px] font-bold tracking-tight text-white/25 select-none">rankedbet.com</div>
       <div className="panel divide-y divide-line">
         {rows?.map((r, i) => (
           <div key={r.username} className={`flex items-center gap-3 px-4 py-3 ${i < 3 ? "bg-gold/[.04]" : ""}`}>

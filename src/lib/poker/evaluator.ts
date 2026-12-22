@@ -14,9 +14,19 @@ export const CATEGORY_NAMES = [
 ] as const;
 
 const RANK_NAMES: Record<number, [string, string]> = {
-  2: ["Two", "Twos"], 3: ["Three", "Threes"], 4: ["Four", "Fours"], 5: ["Five", "Fives"],
-  6: ["Six", "Sixes"], 7: ["Seven", "Sevens"], 8: ["Eight", "Eights"], 9: ["Nine", "Nines"],
-  10: ["Ten", "Tens"], 11: ["Jack", "Jacks"], 12: ["Queen", "Queens"], 13: ["King", "Kings"], 14: ["Ace", "Aces"],
+  2: ["Two", "Twos"],
+  3: ["Three", "Threes"],
+  4: ["Four", "Fours"],
+  5: ["Five", "Fives"],
+  6: ["Six", "Sixes"],
+  7: ["Seven", "Sevens"],
+  8: ["Eight", "Eights"],
+  9: ["Nine", "Nines"],
+  10: ["Ten", "Tens"],
+  11: ["Jack", "Jacks"],
+  12: ["Queen", "Queens"],
+  13: ["King", "Kings"],
+  14: ["Ace", "Aces"],
 };
 
 export type HandValue = {
@@ -81,16 +91,26 @@ function eval5(cards: string[]): { score: number; category: number; kick: number
 function describe(category: number, kick: number[]): string {
   const n = (v: number, plural = false) => RANK_NAMES[v][plural ? 1 : 0];
   switch (category) {
-    case 0: return `High Card, ${n(kick[0])}`;
-    case 1: return `Pair of ${n(kick[0], true)}`;
-    case 2: return `Two Pair, ${n(kick[0], true)} & ${n(kick[1], true)}`;
-    case 3: return `Three ${n(kick[0], true)}`;
-    case 4: return `Straight, ${n(kick[0])} high`;
-    case 5: return `Flush, ${n(kick[0])} high`;
-    case 6: return `Full House, ${n(kick[0], true)} full of ${n(kick[1], true)}`;
-    case 7: return `Four ${n(kick[0], true)}`;
-    case 8: return `Straight Flush, ${n(kick[0])} high`;
-    default: return "Royal Flush";
+    case 0:
+      return `High Card, ${n(kick[0])}`;
+    case 1:
+      return `Pair of ${n(kick[0], true)}`;
+    case 2:
+      return `Two Pair, ${n(kick[0], true)} & ${n(kick[1], true)}`;
+    case 3:
+      return `Three ${n(kick[0], true)}`;
+    case 4:
+      return `Straight, ${n(kick[0])} high`;
+    case 5:
+      return `Flush, ${n(kick[0])} high`;
+    case 6:
+      return `Full House, ${n(kick[0], true)} full of ${n(kick[1], true)}`;
+    case 7:
+      return `Four ${n(kick[0], true)}`;
+    case 8:
+      return `Straight Flush, ${n(kick[0])} high`;
+    default:
+      return "Royal Flush";
   }
 }
 
@@ -110,3 +130,23 @@ export function evaluate(cards: string[]): HandValue {
   if (!best) throw new Error("need at least 5 cards");
   return { score: best.score, category: best.category, name: describe(best.category, best.kick), cards: best.cards };
 }
+
+/** Omaha: the best hand using exactly two of the hole cards and three of the board. */
+export function evaluateOmaha(hole: string[], board: string[]): HandValue {
+  let best: { score: number; category: number; kick: number[]; cards: string[] } | null = null;
+  for (let a = 0; a < hole.length; a++)
+    for (let b = a + 1; b < hole.length; b++)
+      for (let c = 0; c < board.length; c++)
+        for (let d = c + 1; d < board.length; d++)
+          for (let e = d + 1; e < board.length; e++) {
+            const five = [hole[a], hole[b], board[c], board[d], board[e]];
+            const r = eval5(five);
+            if (!best || r.score > best.score) best = { ...r, cards: five };
+          }
+  if (!best) throw new Error("need two hole cards and three board cards");
+  return { score: best.score, category: best.category, name: describe(best.category, best.kick), cards: best.cards };
+}
+
+/** Best hand for the game: Hold'em uses any five of hole + board, Omaha exactly two plus three. */
+export const bestHand = (game: "nlh" | "plo" | undefined, hole: string[], board: string[]) =>
+  game === "plo" ? evaluateOmaha(hole, board) : evaluate([...hole, ...board]);

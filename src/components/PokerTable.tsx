@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from "react";
 import { ACTION_MS, CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
-import { evaluate } from "@/lib/poker/evaluator";
+import { bestHand } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
 import { useMyTables } from "./MyTables";
 import { ChipIcon, Chips, ChipsPair, useFreeChips } from "./FreeChips";
@@ -12,7 +12,7 @@ import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { PRESETS, useSettings } from "./Settings";
 import { Usdc, UsdcIcon, UsdcPair } from "./Usdc";
 import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
-import { IconArrowLeft, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconMessageCircle, IconSettings, IconX } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconLink, IconMessageCircle, IconSettings, IconX } from "@tabler/icons-react";
 import { Avatar } from "./icons";
 
 type Resp = { view: TableView; serverTime: number };
@@ -118,8 +118,8 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   const myTables = useMyTables();
   const { rememberTable } = myTables;
   useEffect(() => {
-    if (!tile) rememberTable(def.id); // powers "Rejoin" in the lobby and the My tables menu
-  }, [tile, def.id, rememberTable]);
+    if (!tile) rememberTable(def.id, def.name); // powers "Rejoin" in the lobby and the My tables menu
+  }, [tile, def.id, def.name, rememberTable]);
   const { api, me, authenticated, login, refreshMe } = useApp();
   const { settings, open: openSettings } = useSettings();
   const free = isFree(def);
@@ -239,10 +239,9 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   const board = view?.board;
   const myHand = useMemo(() => {
     if (!myHole || myHole[0] === "??" || !board) return null;
-    const cards = [...myHole, ...board];
-    if (cards.length < 5) return myHole[0][0] === myHole[1][0] ? "Pocket pair" : null;
-    return evaluate(cards).name;
-  }, [myHole, board]);
+    if (board.length < 3) return def.game !== "plo" && myHole[0][0] === myHole[1][0] ? "Pocket pair" : null;
+    return bestHand(def.game, myHole, board).name;
+  }, [myHole, board, def.game]);
   const handLabel = settings.handStrength && me_ && !me_.folded ? myHand : null;
 
   // pre-actions: only for the betting round they were picked in, and only while the bet you'd face is unchanged
@@ -376,7 +375,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
             <div className="min-w-0">
               <div className="font-display text-[17px] sm:text-xl leading-none truncate">{def.name}</div>
               <div className="text-muted text-[11px] mt-0.5 truncate">
-                NLHE · {blinds}
+                {def.game === "plo" ? "PLO" : "NLH"} · {blinds}
                 <span className="max-md:hidden">
                   {" "}
                   · Buy-in {free ? <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" /> : <UsdcPair a={def.minBuyin} b={def.maxBuyin} sep="–" />} ·{" "}
@@ -385,6 +384,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
               </div>
             </div>
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {def.private && def.code && <InviteButton id={def.id} code={def.code} />}
               <button className="icon-btn xl:hidden" onClick={() => setShowLog(true)} title="Hand log and fairness">
                 <IconHistory size={18} stroke={1.8} />
               </button>
@@ -412,10 +412,10 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                 <>
                   <div className="felt absolute rounded-[999px]" style={{ left: L.cx - L.rx, top: L.cy - L.ry, width: L.rx * 2, height: L.ry * 2 }} />
                   <div
-                    className={`absolute font-display text-white/[.06] ${tile ? "hidden" : ""} tracking-widest select-none pointer-events-none whitespace-nowrap`}
-                    style={{ left: L.cx, top: L.cy + 60 * L.s, transform: "translate(-50%,-50%)", fontSize: Math.min(L.rx * 0.22, 48) }}
+                    className="absolute font-bold text-white/[.07] tracking-tight select-none pointer-events-none whitespace-nowrap"
+                    style={{ left: L.cx, top: L.cy + 62 * L.s, transform: "translate(-50%,-50%)", fontSize: Math.max(13, Math.min(L.rx * 0.16, 44)) }}
                   >
-                    RANKEDBET
+                    rankedbet.com
                   </div>
 
                   {/* pot, board, result */}
@@ -788,12 +788,26 @@ function SeatView({
     <>
       {showCards && (
         <div
-          className={`absolute left-1/2 -translate-x-1/2 flex ${isMe ? (cardSize === "lg" ? "bottom-[30px] -space-x-5" : "bottom-[28px] -space-x-4") : "bottom-[30px] -space-x-4"} ${s.folded ? "opacity-40" : ""}`}
+          className={`absolute left-1/2 -translate-x-1/2 flex ${isMe ? (cardSize === "lg" ? "bottom-[30px]" : "bottom-[28px]") : "bottom-[30px]"} ${
+            s.hole!.length > 2
+              ? cardSize === "lg"
+                ? "-space-x-6"
+                : cardSize === "md"
+                  ? "-space-x-4"
+                  : "-space-x-3"
+              : cardSize === "lg"
+                ? "-space-x-5"
+                : "-space-x-4"
+          } ${s.folded ? "opacity-40" : ""}`}
         >
           {s.hole!.map((c, j) => {
             const delay = deal ? (j * deal.count + deal.rank) * 0.07 : 0;
+            // fan the hand: two cards at ±7°, four (Omaha) spread a little wider
+            const k = s.hole!.length;
+            const mid = (k - 1) / 2;
+            const angle = (j - mid) * (k > 2 ? 6 : 14);
             return (
-              <div key={`${handNo}-${j}`} className={j === 0 ? "-rotate-[7deg]" : "rotate-[7deg] translate-y-[2px]"}>
+              <div key={`${handNo}-${j}`} style={{ transform: `rotate(${angle}deg) translateY(${Math.abs(j - mid) * (k > 2 ? 2 : 2)}px)` }}>
                 <div
                   className={deal ? "deal-in" : ""}
                   style={deal ? ({ "--dx": `${deal.dx}px`, "--dy": `${deal.dy}px`, "--delay": `${delay}s` } as CSSProperties) : undefined}
@@ -1117,6 +1131,27 @@ function DepositLink({ className, children, onOpen }: { className: string; child
       }}
     >
       {children}
+    </button>
+  );
+}
+
+/** Private tables: the code, and a button that copies the invite link. */
+function InviteButton({ id, code }: { id: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const url = `${window.location.origin}/table/${id}`;
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      await navigator.share({ title: "Join my poker table", text: `Code ${code}`, url }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <button onClick={copy} className="icon-btn !px-2 gap-1.5" title="Copy invite link">
+      <IconLink size={16} stroke={1.9} />
+      <span className="font-mono text-[13px] font-semibold tracking-wider">{copied ? "Copied" : code}</span>
     </button>
   );
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Privacy Policy | RankedBet" };
+export const metadata: Metadata = { title: "Privacy" };
 
 const Mail = () => <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 
@@ -11,17 +11,17 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy" updated={SITE.privacyUpdated}>
       <p className="caps">
-        Please read this Privacy Policy carefully. By accessing or using our website, you acknowledge that you have read and understood it. If you do not
-        agree, please stop using the website.
+        Please read this Privacy Policy carefully. By accessing or using our website, you acknowledge that you have read and understood it. If you do not agree,
+        please stop using the website.
       </p>
       <p>
         {SITE.operator} (<strong>&ldquo;RankedBet,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;</strong>) respects your privacy. This Privacy Policy explains what
-        personal information we collect when you use {SITE.domain} and our related services (the <strong>&ldquo;Site&rdquo;</strong>), how we use and share
-        it, and the choices you have. It forms part of our <Link href="/terms">Terms &amp; Conditions</Link>.
+        personal information we collect when you use {SITE.domain} and our related services (the <strong>&ldquo;Site&rdquo;</strong>), how we use and share it,
+        and the choices you have. It forms part of our <Link href="/terms">Terms &amp; Conditions</Link>.
       </p>
       <p>
-        We may update this Policy from time to time. We will change the &ldquo;Last updated&rdquo; date above and, for significant changes, show a notice on
-        the Site. Please check back from time to time.
+        We may update this Policy from time to time. We will change the &ldquo;Last updated&rdquo; date above and, for significant changes, show a notice on the
+        Site. Please check back from time to time.
       </p>
 
       <h2>1. Information we collect</h2>
@@ -32,12 +32,12 @@ export default function PrivacyPage() {
           username and avatar you choose.
         </li>
         <li>
-          <strong>Login details:</strong> when you sign in with email, a social account or an external wallet, Privy processes those details to authenticate you.
-          We use them to identify your account and do not need to store your password.
+          <strong>Login details:</strong> when you sign in with email, a social account or an external wallet, Privy processes those details to authenticate
+          you. We use them to identify your account and do not need to store your password.
         </li>
         <li>
-          <strong>Gameplay and activity:</strong> tables joined, buy-ins and cash-outs, hands played and their results, statistics (such as hands played and won,
-          net profit and biggest pot), experience points, levels, badges and daily reward streaks.
+          <strong>Gameplay and activity:</strong> tables joined, buy-ins and cash-outs, hands played and their results, statistics (such as hands played and
+          won, net profit and biggest pot), experience points, levels, badges and daily reward streaks.
         </li>
         <li>
           <strong>Transactions:</strong> records of deposits to tables, cash-outs, withdrawals and Earn moves, including amounts, destination addresses and
@@ -63,8 +63,8 @@ export default function PrivacyPage() {
       </ul>
       <h3>Payment information</h3>
       <p>
-        Card and cross-chain payments are handled by our deposit partner, Glide, and the payment providers it works with. Your card details go straight to
-        them and are <strong>never sent to or stored on our servers</strong>. Their handling of your information is governed by their own privacy policies.
+        Card and cross-chain payments are handled by our deposit partner, Glide, and the payment providers it works with. Your card details go straight to them
+        and are <strong>never sent to or stored on our servers</strong>. Their handling of your information is governed by their own privacy policies.
       </p>
 
       <h2>2. Public and blockchain information</h2>
@@ -74,8 +74,8 @@ export default function PrivacyPage() {
           shown at showdown) can be seen by other users and the public.
         </li>
         <li>
-          Transactions on the Solana blockchain, including your wallet address, balances and transfers, are <strong>public and permanent</strong>. Anyone can see
-          them, and neither we nor anyone else can delete or change them. Linking your wallet address to your identity elsewhere can reveal your activity.
+          Transactions on the Solana blockchain, including your wallet address, balances and transfers, are <strong>public and permanent</strong>. Anyone can
+          see them, and neither we nor anyone else can delete or change them. Linking your wallet address to your identity elsewhere can reveal your activity.
         </li>
       </ul>
 
@@ -124,9 +124,9 @@ export default function PrivacyPage() {
 
       <h2>5. Legal requirements and protection</h2>
       <p>
-        We may disclose information to government authorities, law enforcement or other parties when we believe in good faith that it is necessary to comply with
-        the law or legal process, to enforce our Terms, to protect the rights, property or safety of RankedBet, our users or the public, or to detect and prevent
-        fraud, cheating or other illegal activity.
+        We may disclose information to government authorities, law enforcement or other parties when we believe in good faith that it is necessary to comply
+        with the law or legal process, to enforce our Terms, to protect the rights, property or safety of RankedBet, our users or the public, or to detect and
+        prevent fraud, cheating or other illegal activity.
       </p>
 
       <h2>6. Business transfers</h2>
@@ -170,8 +170,8 @@ export default function PrivacyPage() {
 
       <h2>11. Children</h2>
       <p>
-        The Site is only for adults aged 18 or over, or the age of majority where they live. We do not knowingly collect personal information from minors. If you
-        believe a minor has given us information, contact us at <Mail /> and we will delete it.
+        The Site is only for adults aged 18 or over, or the age of majority where they live. We do not knowingly collect personal information from minors. If
+        you believe a minor has given us information, contact us at <Mail /> and we will delete it.
       </p>
 
       <h2>12. Contact us</h2>

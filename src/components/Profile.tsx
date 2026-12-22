@@ -7,7 +7,7 @@ import { AVATARS, BADGES, levelProgress, rankFor } from "@/lib/progression";
 import { useApp } from "./Providers";
 import PlayerHistory from "./PlayerHistory";
 import { TipModal, useSocial } from "./Social";
-import { LevelShield, RankTag, Toast, shortAddr } from "./ui";
+import { LevelShield, RankTag, Toast, shortAddr, Watermark } from "./ui";
 import { Avatar, BadgeIcon } from "./icons";
 
 type U = {
@@ -100,7 +100,8 @@ export default function Profile({ username }: { username: string }) {
 
   return (
     <div className="p-4 sm:p-6 max-w-[1000px] mx-auto space-y-4">
-      <div className="panel p-4 sm:p-5">
+      <div className="panel p-4 sm:p-5 relative overflow-hidden">
+        <Watermark className="right-4 bottom-3 text-[13px] text-white/25" />
         <div className="flex flex-wrap items-center gap-4">
           <button
             disabled={!isMe}

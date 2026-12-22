@@ -1,9 +1,9 @@
 /**
- * No-limit Texas Hold'em engine. Pure state machine: every function mutates the
+ * No-limit Texas Hold'em and pot-limit Omaha engine. Pure state machine: every function mutates the
  * given state and records side effects (payouts, finished hands) in `fx`.
  * Amounts are integer micro-USDC (1_000_000 = $1).
  */
-import { evaluate } from "./evaluator";
+import { bestHand } from "./evaluator";
 import { sha256Hex, shuffleFromSeed } from "./cards";
 
 export type SitoutReason = "timeout" | "disconnect" | "manual" | "broke";
@@ -68,7 +68,24 @@ export type TableConfig = {
   chips?: boolean;
   /** smallest amount that changes hands (1 micro-USDC, or one whole play chip) */
   unit?: number;
+  /** no-limit Hold'em (default) or pot-limit Omaha */
+  game?: "nlh" | "plo";
 };
+
+/** Hole cards per player for the game. */
+export const holeCount = (cfg: TableConfig) => (cfg.game === "plo" ? 4 : 2);
+
+/** Pot limit: the most a player may raise to is the current bet plus the pot after their call. */
+function potLimitTo(s: TableState, seat: Seat) {
+  const pot = s.seats.reduce((a, x) => a + (x ? x.contributed : 0), 0);
+  return s.currentBet + pot + (s.currentBet - seat.bet);
+}
+
+/** Highest legal raise-to for this seat: all-in, or the pot limit in Omaha. */
+function maxRaiseTo(s: TableState, cfg: TableConfig, seat: Seat) {
+  const allIn = seat.bet + seat.stack;
+  return cfg.game === "plo" ? Math.min(allIn, potLimitTo(s, seat)) : allIn;
+}
 
 export type HandSummary = {
   handNo: number;
@@ -124,15 +141,7 @@ export function emptyState(maxSeats: number): TableState {
   };
 }
 
-export function newSeat(p: {
-  userId: string;
-  username: string;
-  avatar: string;
-  level: number;
-  wallet: string;
-  now: number;
-  reservedUntil: number;
-}): Seat {
+export function newSeat(p: { userId: string; username: string; avatar: string; level: number; wallet: string; now: number; reservedUntil: number }): Seat {
   return {
     userId: p.userId,
     username: p.username,
@@ -176,8 +185,7 @@ function nextIdx(s: TableState, from: number, pred: (seat: Seat, i: number) => b
   return -1;
 }
 
-const fmt = (cfg: TableConfig, v: number) =>
-  cfg.chips ? `${Math.round(v / 1e6).toLocaleString("en-US")} chips` : `$${(v / 1e6).toFixed(2)}`;
+const fmt = (cfg: TableConfig, v: number) => (cfg.chips ? `${Math.round(v / 1e6).toLocaleString("en-US")} chips` : `$${(v / 1e6).toFixed(2)}`);
 
 /** Remove a player from their seat, paying out whatever chips they have left. */
 function removeSeat(s: TableState, i: number, fx: Effects, reason: string) {
@@ -228,9 +236,9 @@ export function startHand(s: TableState, cfg: TableConfig, now: number, seed: st
     s.sbSeat = nextIdx(s, s.button, inHand);
     s.bbSeat = nextIdx(s, s.sbSeat, inHand);
   }
-  // deal two cards each, starting left of the button
+  // deal two (Hold'em) or four (Omaha) cards each, starting left of the button
   let i = s.button;
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < holeCount(cfg); round++) {
     for (let k = 0; k < players.length; k++) {
       i = nextIdx(s, i, inHand);
       const seat = s.seats[i]!;
@@ -266,12 +274,9 @@ function progress(s: TableState, cfg: TableConfig, now: number, from: number, fx
       finishUncontested(s, cfg, now, fx);
       return;
     }
-    const canAct = s.seats
-      .map((x, i) => ({ x, i }))
-      .filter(({ x }) => x && x.inHand && !x.folded && !x.allIn) as { x: Seat; i: number }[];
+    const canAct = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.inHand && !x.folded && !x.allIn) as { x: Seat; i: number }[];
     const pending = canAct.filter(({ x }) => !x.acted || x.bet < s.currentBet);
-    const streetOver =
-      pending.length === 0 || (canAct.length === 1 && canAct[0].x.bet >= s.currentBet && live.length > 1);
+    const streetOver = pending.length === 0 || (canAct.length === 1 && canAct[0].x.bet >= s.currentBet && live.length > 1);
     if (!streetOver) {
       const nxt = nextIdx(s, from, (x) => x.inHand && !x.folded && !x.allIn && (!x.acted || x.bet < s.currentBet));
       s.toAct = nxt;
@@ -297,18 +302,17 @@ function progress(s: TableState, cfg: TableConfig, now: number, from: number, fx
       s.board.push(s.deck.shift()!);
       s.phase = "river";
     }
-    for (const x of s.seats) if (x && x.inHand && !x.folded) {
-      x.acted = false;
-      if (!x.allIn) x.lastAction = null;
-    }
+    for (const x of s.seats)
+      if (x && x.inHand && !x.folded) {
+        x.acted = false;
+        if (!x.allIn) x.lastAction = null;
+      }
     from = s.button;
   }
 }
 
 function returnUncalled(s: TableState) {
-  const contribs = s.seats
-    .map((x, i) => ({ x, i }))
-    .filter(({ x }) => x && x.contributed > 0) as { x: Seat; i: number }[];
+  const contribs = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.contributed > 0) as { x: Seat; i: number }[];
   if (contribs.length === 0) return;
   contribs.sort((a, b) => b.x.contributed - a.x.contributed);
   const top = contribs[0];
@@ -367,7 +371,11 @@ function completeHand(
   s.toAct = null;
   s.deck = [];
   s.deadline = now + (showdownHappened ? SHOWDOWN_MS : UNCONTESTED_MS);
-  for (const x of s.seats) if (x) { x.bet = 0; x.allIn = false; }
+  for (const x of s.seats)
+    if (x) {
+      x.bet = 0;
+      x.allIn = false;
+    }
 }
 
 function finishUncontested(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
@@ -381,9 +389,9 @@ function showdown(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
   returnUncalled(s);
   const live = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.inHand && !x.folded) as { x: Seat; i: number }[];
   const all = s.seats.map((x, i) => ({ x, i })).filter(({ x }) => x && x.inHand) as { x: Seat; i: number }[];
-  const values = new Map<number, ReturnType<typeof evaluate>>();
+  const values = new Map<number, ReturnType<typeof bestHand>>();
   for (const { x, i } of live) {
-    values.set(i, evaluate([...x.hole!, ...s.board]));
+    values.set(i, bestHand(cfg.game, x.hole!, s.board));
     x.shown = true;
   }
   const levels = [...new Set(live.map(({ x }) => x.contributed))].sort((a, b) => a - b);
@@ -425,7 +433,7 @@ export function legalActions(s: TableState, cfg: TableConfig, i: number) {
   const seat = s.seats[i];
   if (!seat || s.toAct !== i || !isBetting(s.phase)) return null;
   const toCall = Math.min(s.currentBet - seat.bet, seat.stack);
-  const maxTo = seat.bet + seat.stack;
+  const maxTo = maxRaiseTo(s, cfg, seat);
   const minTo = Math.min(s.currentBet === 0 ? cfg.bb : s.currentBet + s.minRaise, maxTo);
   const othersCanAct = s.seats.some((x, j) => j !== i && x && x.inHand && !x.folded && !x.allIn);
   return {
@@ -451,7 +459,7 @@ export function act(s: TableState, cfg: TableConfig, i: number, action: Action, 
     if (seat.stack === 0) seat.allIn = true;
   };
   if (action === "allin") {
-    const to = seat.bet + seat.stack;
+    const to = maxRaiseTo(s, cfg, seat);
     if (to <= s.currentBet) action = "call";
     else {
       action = "raise";
@@ -478,10 +486,11 @@ export function act(s: TableState, cfg: TableConfig, i: number, action: Action, 
       break;
     }
     case "raise": {
-      const maxTo = seat.bet + seat.stack;
+      const maxTo = maxRaiseTo(s, cfg, seat);
       const unit = cfg.unit ?? 1;
       const to = amount === maxTo ? maxTo : Math.floor(amount / unit) * unit;
-      if (to > maxTo) throw new Error("Not enough chips");
+      if (to > seat.bet + seat.stack) throw new Error("Not enough chips");
+      if (to > maxTo) throw new Error(`Pot limit: the most you can raise to is ${fmt(cfg, maxTo)}`);
       if (to <= s.currentBet) throw new Error("Raise must exceed current bet");
       const minTo = s.currentBet === 0 ? cfg.bb : s.currentBet + s.minRaise;
       if (to < minTo && to !== maxTo) throw new Error(`Minimum raise is to ${fmt(cfg, minTo)}`);
@@ -569,15 +578,16 @@ export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, 
       s.toAct = null;
       s.deadline = null;
       s.winners = [];
-      for (const x of s.seats) if (x) {
-        x.inHand = false;
-        x.folded = false;
-        x.hole = null;
-        x.shown = false;
-        x.contributed = 0;
-        x.bet = 0;
-        x.lastAction = null;
-      }
+      for (const x of s.seats)
+        if (x) {
+          x.inHand = false;
+          x.folded = false;
+          x.hole = null;
+          x.shown = false;
+          x.contributed = 0;
+          x.bet = 0;
+          x.lastAction = null;
+        }
     }
     if (s.phase === "waiting") {
       s.seats.forEach((x, i) => {

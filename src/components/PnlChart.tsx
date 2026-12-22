@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Watermark } from "./ui";
 import { fmtAmt, type Currency } from "@/lib/config";
 
 export type PnlPoint = { t: string; net: number; cum: number };
@@ -67,7 +68,9 @@ export default function PnlChart({ points, currency = "usdc" }: { points: PnlPoi
 
   return (
     <div ref={wrap} className="relative select-none">
+      <Watermark className="left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 text-white/[.07] text-[clamp(20px,5vw,40px)]" />
       <svg
+        className="relative"
         width={w}
         height={H}
         role="img"

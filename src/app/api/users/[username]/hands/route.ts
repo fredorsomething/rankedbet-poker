@@ -1,7 +1,7 @@
 import { bad, handle, ok } from "@/lib/api";
 import { authUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { TABLES, isFree } from "@/lib/config";
+import { tableIds, tableNames } from "@/lib/game";
 
 const MAX_SERIES = 1000;
 const RECENT = 30;
@@ -34,7 +34,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
   const self = (await authUserId(req)) === u.id;
   // USDC and free-chip hands are never mixed: ?mode=free shows the free tables
   const free = new URL(req.url).searchParams.get("mode") === "free";
-  const ids = TABLES.filter((t) => isFree(t) === free).map((t) => t.id);
+  const ids = await tableIds(free ? "chips" : "usdc");
 
   const rows = await sql<Row[]>`
     select h.id, h.table_id, h.hand_no, h.seed_hash, h.board, h.pot, h.created_at,
@@ -56,7 +56,8 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
     from hands h, jsonb_array_elements(h.players) p
     where h.players @> ${match}::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})`;
 
-  const tableName = (id: string) => TABLES.find((t) => t.id === id)?.name ?? id;
+  const names = await tableNames([...new Set(rows.map((r) => r.table_id))]);
+  const tableName = (id: string) => names.get(id) ?? id;
   const asc = [...rows].reverse();
   // Start the line where this window begins, so its last point is the player's all-time hand P&L.
   let cum = agg.net - asc.reduce((s, r) => s + (r.won - r.contributed), 0);

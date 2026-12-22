@@ -184,7 +184,7 @@ export default function ChatSidebar() {
         )}
         {me?.username ? (
           <form onSubmit={send} className="flex gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <input
                 className={`input !py-2.5 text-sm ${gifsOn ? "!pr-11" : ""}`}
                 placeholder="Message"

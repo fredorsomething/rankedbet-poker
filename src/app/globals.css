@@ -42,142 +42,145 @@ body {
   background-size: 380px 380px;
 }
 
-.font-display {
-  font-family: var(--font-rubik), system-ui, sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
+/* component classes sit in a layer so Tailwind utilities (hidden, sizes, colours) can override them */
+@layer components {
+  .font-display {
+    font-family: var(--font-rubik), system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
 
-.btn {
-  font-family: var(--font-rubik), system-ui, sans-serif;
-  font-weight: 600;
-  letter-spacing: 0;
-  border-radius: 10px;
-  padding: 0.55rem 1rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 1px 2px rgba(0, 0, 0, 0.4);
-  transition:
-    transform 0.06s ease,
-    filter 0.15s ease,
-    background 0.15s ease;
-  user-select: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  white-space: nowrap;
-}
-.btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.btn-green {
-  background: #22c55e;
-  color: #03200e;
-}
-.btn-red {
-  background: #e5484d;
-  color: #fff;
-}
-.btn-violet {
-  background: #7c4dff;
-  color: #fff;
-}
-.btn-gold {
-  background: #ffb800;
-  color: #241700;
-}
-.btn-dark {
-  background: #22253a;
-  color: #d8daea;
-  box-shadow: inset 0 0 0 1px #2c2f45;
-}
-.btn-ghost {
-  background: transparent;
-  color: #c8cadb;
-  box-shadow: inset 0 0 0 1px #2a2d42;
-}
+  .btn {
+    font-family: var(--font-rubik), system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: 0;
+    border-radius: 10px;
+    padding: 0.55rem 1rem;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(0, 0, 0, 0.4);
+    transition:
+      transform 0.06s ease,
+      filter 0.15s ease,
+      background 0.15s ease;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-green {
+    background: #22c55e;
+    color: #03200e;
+  }
+  .btn-red {
+    background: #e5484d;
+    color: #fff;
+  }
+  .btn-violet {
+    background: #7c4dff;
+    color: #fff;
+  }
+  .btn-gold {
+    background: #ffb800;
+    color: #241700;
+  }
+  .btn-dark {
+    background: #22253a;
+    color: #d8daea;
+    box-shadow: inset 0 0 0 1px #2c2f45;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: #c8cadb;
+    box-shadow: inset 0 0 0 1px #2a2d42;
+  }
 
-.panel {
-  background: #13141f;
-  border: 1px solid #222536;
-  border-radius: 14px;
-}
-.chip-btn {
-  background: #1d2031;
-  border: 1px solid #2a2d42;
-  border-radius: 10px;
-  padding: 0.45rem 0.7rem;
-  font-weight: 600;
-  font-size: 0.8rem;
-  color: #cfd2e6;
-}
-.chip-btn:hover {
-  background: #262a40;
-}
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  min-width: 32px;
-  padding: 0 7px;
-  border-radius: 10px;
-  background: #1d2031;
-  border: 1px solid #2a2d42;
-  color: #d8daea;
-  font-size: 15px;
-  line-height: 1;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-.icon-btn:hover {
-  background: #262a40;
-  border-color: #3a3f58;
-}
-.icon-btn.on {
-  background: rgba(255, 184, 0, 0.12);
-  border-color: rgba(255, 184, 0, 0.7);
-  color: #fff;
-}
+  .panel {
+    background: #13141f;
+    border: 1px solid #222536;
+    border-radius: 14px;
+  }
+  .chip-btn {
+    background: #1d2031;
+    border: 1px solid #2a2d42;
+    border-radius: 10px;
+    padding: 0.45rem 0.7rem;
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: #cfd2e6;
+  }
+  .chip-btn:hover {
+    background: #262a40;
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 7px;
+    border-radius: 10px;
+    background: #1d2031;
+    border: 1px solid #2a2d42;
+    color: #d8daea;
+    font-size: 15px;
+    line-height: 1;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
+  }
+  .icon-btn:hover {
+    background: #262a40;
+    border-color: #3a3f58;
+  }
+  .icon-btn.on {
+    background: rgba(255, 184, 0, 0.12);
+    border-color: rgba(255, 184, 0, 0.7);
+    color: #fff;
+  }
 
-.input {
-  background: #0f1019;
-  border: 1px solid #2a2d42;
-  border-radius: 10px;
-  padding: 0.65rem 0.9rem;
-  color: #fff;
-  outline: none;
-  width: 100%;
-}
-.input:focus {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
-}
+  .input {
+    background: #0f1019;
+    border: 1px solid #2a2d42;
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+    color: #fff;
+    outline: none;
+    width: 100%;
+  }
+  .input:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+  }
 
-/* poker felt */
-.felt {
-  background: radial-gradient(ellipse at center, #1f7a4d 0%, #135a37 55%, #0c3f27 100%);
-  box-shadow:
-    inset 0 0 60px rgba(0, 0, 0, 0.55),
-    0 0 0 10px #2a1a10,
-    0 0 0 14px #3b2616,
-    0 20px 60px rgba(0, 0, 0, 0.6);
-}
+  /* poker felt */
+  .felt {
+    background: radial-gradient(ellipse at center, #1f7a4d 0%, #135a37 55%, #0c3f27 100%);
+    box-shadow:
+      inset 0 0 60px rgba(0, 0, 0, 0.55),
+      0 0 0 10px #2a1a10,
+      0 0 0 14px #3b2616,
+      0 20px 60px rgba(0, 0, 0, 0.6);
+  }
 
-.rank-tag {
-  font-family: var(--font-rubik), system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  .rank-tag {
+    font-family: var(--font-rubik), system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
 }
 
 @keyframes pop {
@@ -373,4 +376,65 @@ body {
 }
 .turn-glow {
   animation: turn-glow 1s ease-in-out infinite;
+}
+
+/* table screens: fixed to the window */
+.table-page {
+  height: 100%;
+}
+html.locked,
+html.locked body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* phone chat: fills the visible screen above the keyboard */
+@media (max-width: 1023px) {
+  .chat-overlay {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--vvt, 0px);
+    height: var(--vvh, 100dvh);
+    z-index: 60;
+  }
+}
+/* iOS zooms into any input under 16px; keep them at 16px on phones */
+@media (max-width: 640px) {
+  input,
+  textarea,
+  select,
+  .input {
+    font-size: 16px;
+  }
+}
+
+/* lobby banner: the Play now button scales with the banner (container units) */
+.hero {
+  container-type: inline-size;
+}
+.hero-play {
+  left: 4.6%;
+  bottom: 9%;
+  font-family: var(--font-rubik);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-size: max(11px, 1.9cqw);
+  padding: max(6px, 1.15cqw) max(14px, 3cqw);
+  border-radius: max(8px, 1cqw);
+  color: #2a1700;
+  background: linear-gradient(180deg, #ffc94d, #f5a524);
+  border: 1px solid #ffe08a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 20px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+.hero-play:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.hero-play:active {
+  transform: translateY(1px);
 }

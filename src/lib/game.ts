@@ -1,11 +1,12 @@
 import "server-only";
-import { randomBytes } from "crypto";
+import { randomBytes, randomInt } from "crypto";
 import type postgres from "postgres";
-import { ACTION_MS, CHIP, TABLES, isFree, type TableDef } from "./config";
+import { ACTION_MS, CHIP, TABLES, isFree, makeDef, type Currency, type Game, type TableDef } from "./config";
 import { db, type UserRow } from "./db";
 import { bad, defer } from "./api";
 import {
   act,
+  emptyState,
   leave,
   newEffects,
   newSeat,
@@ -22,11 +23,21 @@ import { processPayouts } from "./payments";
 
 type Tx = postgres.TransactionSql;
 
-export function tableDef(id: string): TableDef {
+/** A table's settings: lobby tables from config, private rooms from their row. */
+export async function getDef(id: string): Promise<TableDef> {
   const t = TABLES.find((x) => x.id === id);
-  if (!t) throw bad("Table not found", 404);
-  return t;
+  if (t) return t;
+  const sql = await db();
+  const [row] = await sql<{ def: TableDef | null }[]>`select def from poker_tables where id = ${id} and private`;
+  if (!row?.def) throw bad("Table not found", 404);
+  return row.def;
 }
+
+const defOf = (id: string, rowDef: TableDef | null) => {
+  const d = TABLES.find((x) => x.id === id) ?? rowDef;
+  if (!d) throw bad("Table not found", 404);
+  return d;
+};
 
 export function cfgOf(t: TableDef): TableConfig {
   return {
@@ -38,6 +49,7 @@ export function cfgOf(t: TableDef): TableConfig {
     actionMs: ACTION_MS,
     chips: isFree(t),
     unit: isFree(t) ? CHIP : 1,
+    game: t.game ?? "nlh",
   };
 }
 
@@ -48,17 +60,14 @@ const seed = () => randomBytes(32).toString("hex");
  * (timeouts, new hands). Side effects (stats, payouts) are written in the same
  * transaction; payouts are broadcast on-chain after the response is sent.
  */
-export async function withTable<T>(
-  tableId: string,
-  fn: (s: TableState, cfg: TableConfig, fx: Effects, now: number, tx: Tx) => T | Promise<T>,
-): Promise<T> {
-  const def = tableDef(tableId);
-  const cfg = cfgOf(def);
+export async function withTable<T>(tableId: string, fn: (s: TableState, cfg: TableConfig, fx: Effects, now: number, tx: Tx) => T | Promise<T>): Promise<T> {
   const sql = await db();
   const payoutIds: string[] = [];
   const result = await sql.begin(async (tx) => {
-    const [row] = await tx<{ state: TableState }[]>`select state from poker_tables where id = ${tableId} for update`;
+    const [row] = await tx<{ state: TableState; def: TableDef | null }[]>`select state, def from poker_tables where id = ${tableId} for update`;
     if (!row) throw bad("Table not found", 404);
+    const def = defOf(tableId, row.def);
+    const cfg = cfgOf(def);
     const s = row.state;
     const now = Date.now();
     const fx = newEffects();
@@ -89,8 +98,7 @@ async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, p
     for (const p of h.players) {
       const net = p.won - p.contributed;
       const wonHand = p.won > 0;
-      const xp =
-        XP.handPlayed + (wonHand ? XP.handWon + Math.min(XP.maxPotBonus, Math.floor((p.won / 1e6) * XP.perDollarWon)) : 0);
+      const xp = XP.handPlayed + (wonHand ? XP.handWon + Math.min(XP.maxPotBonus, Math.floor((p.won / 1e6) * XP.perDollarWon)) : 0);
       const [u] = await tx<Pick<UserRow, "xp" | "hands_played" | "hands_won" | "badges">[]>`
         update users set
           hands_played = hands_played + 1,
@@ -142,7 +150,7 @@ async function applyFreeEffects(tx: Tx, def: TableDef, s: TableState, fx: Effect
 
 /** Sit down at a free-chip table: chips leave the chip balance and you're seated in one step. */
 export async function freeBuyIn(u: UserRow & { username: string; wallet: string }, tableId: string, seatIdx: number, amount: number) {
-  const def = tableDef(tableId);
+  const def = await getDef(tableId);
   if (!isFree(def)) throw bad("This table plays for USDC");
   if (amount % CHIP !== 0) throw bad("Buy in with whole chips");
   return withTable(tableId, async (s, cfg, _fx, now, tx) => {
@@ -161,11 +169,13 @@ export async function freeBuyIn(u: UserRow & { username: string; wallet: string 
 
 /** Read a table, ticking/marking presence only when needed (keeps polling cheap). */
 export async function readTable(tableId: string, userId: string | null) {
-  const def = tableDef(tableId);
-  const cfg = cfgOf(def);
   const sql = await db();
-  const [row] = await sql<{ state: TableState; next_tick: Date | null }[]>`select state, next_tick from poker_tables where id = ${tableId}`;
+  const [row] = await sql<
+    { state: TableState; next_tick: Date | null; def: TableDef | null }[]
+  >`select state, next_tick, def from poker_tables where id = ${tableId}`;
   if (!row) throw bad("Table not found", 404);
+  const def = defOf(tableId, row.def);
+  const cfg = cfgOf(def);
   const now = Date.now();
   const seat = userId ? row.state.seats.find((x) => x && x.userId === userId) : null;
   const needsTick = row.next_tick && row.next_tick.getTime() <= now;
@@ -192,7 +202,6 @@ export async function tickDueTables() {
   const sql = await db();
   const due = await sql<{ id: string }[]>`select id from poker_tables where next_tick is not null and next_tick <= now()`;
   for (const { id } of due) {
-    if (!TABLES.find((t) => t.id === id)) continue;
     await withTable(id, () => null).catch((e) => console.error("tick", id, e));
   }
 }
@@ -267,7 +276,7 @@ export function reserveSeatIn(
 /** Lobby summary for every table. */
 export async function lobby() {
   const sql = await db();
-  const rows = await sql<{ id: string; state: TableState }[]>`select id, state from poker_tables`;
+  const rows = await sql<{ id: string; state: TableState }[]>`select id, state from poker_tables where not private`;
   return TABLES.map((t) => {
     const s = rows.find((r) => r.id === t.id)?.state;
     const seated = s ? s.seats.filter((x) => x && x.status !== "reserved") : [];
@@ -280,4 +289,102 @@ export async function lobby() {
       handNo: s?.handNo ?? 0,
     };
   });
+}
+
+/* ============================ PRIVATE ROOMS ============================ */
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MAX_ROOMS = 3;
+export const privateId = (code: string) => `p-${code.toLowerCase()}`;
+const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+const isEmpty = (s: TableState) => s.seats.every((x) => !x);
+
+/** Create a private room. Anyone with the link or code can sit; it never shows in the lobby. */
+export async function createPrivate(u: UserRow & { username: string }, opts: { game: Game; currency: Currency; stake: string; seats: number }) {
+  if (opts.game !== "nlh" && opts.game !== "plo") throw bad("Pick a game");
+  if (opts.currency !== "usdc" && opts.currency !== "chips") throw bad("Pick USDC or free chips");
+  if (opts.seats !== 2 && opts.seats !== 6) throw bad("Rooms are heads-up or 6-max");
+  const sql = await db();
+  const mine = await sql<{ id: string; state: TableState }[]>`select id, state from poker_tables where private and owner_id = ${u.id} and code is not null`;
+  // an empty room is recycled to make space for a new one
+  const empty = mine.filter((r) => isEmpty(r.state));
+  if (mine.length >= MAX_ROOMS && empty.length) await sql`update poker_tables set code = null where id = ${empty[0].id} and private`;
+  else if (mine.length >= MAX_ROOMS) throw bad(`You can have ${MAX_ROOMS} private rooms open at once`);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = newCode();
+    const id = privateId(code);
+    const base = makeDef({ id, game: opts.game, currency: opts.currency, stake: opts.stake, seats: opts.seats });
+    if (!base) throw bad("Unknown stakes");
+    const def: TableDef = { ...base, name: `${u.username}'s ${base.name}`, private: true, code, host: u.username };
+    const [row] = await sql<{ id: string }[]>`
+      insert into poker_tables (id, state, def, private, code, owner_id)
+      values (${id}, ${sql.json(emptyState(def.maxSeats) as never)}, ${sql.json(def as never)}, true, ${code}, ${u.id})
+      on conflict do nothing returning id`;
+    if (row) return def;
+  }
+  throw bad("Could not create the room, try again");
+}
+
+/** Look up a private room by its code. */
+export async function findPrivate(code: string) {
+  const c = String(code || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (c.length !== 6) throw bad("Codes are 6 characters");
+  const sql = await db();
+  const [row] = await sql<{ def: TableDef }[]>`select def from poker_tables where private and code = ${c}`;
+  if (!row) throw bad("No room with that code", 404);
+  return row.def;
+}
+
+/** Private rooms you created, with who's sitting. */
+export async function myPrivateRooms(userId: string) {
+  const sql = await db();
+  const rows = await sql<{ def: TableDef; state: TableState }[]>`
+    select def, state from poker_tables where private and owner_id = ${userId} and code is not null order by created_at desc`;
+  return rows.map(({ def, state }) => ({ ...def, players: state.seats.filter((x) => x && x.status !== "reserved").length }));
+}
+
+/**
+ * Close private rooms that have sat empty for a day. The row is kept (hand history points at it);
+ * only its code is freed, so nobody new can sit.
+ */
+export async function cleanupPrivate() {
+  const sql = await db();
+  const rows = await sql<{ id: string; state: TableState }[]>`
+    select id, state from poker_tables where private and code is not null and updated_at < now() - interval '24 hours'`;
+  for (const r of rows) if (isEmpty(r.state)) await sql`update poker_tables set code = null where id = ${r.id} and private`;
+}
+
+/** Closed private rooms can't take new players. */
+export async function assertOpen(id: string) {
+  if (TABLES.some((t) => t.id === id)) return;
+  const sql = await db();
+  const [row] = await sql<{ code: string | null }[]>`select code from poker_tables where id = ${id} and private`;
+  if (!row) throw bad("Table not found", 404);
+  if (!row.code) throw bad("This room has closed");
+}
+
+/** Every table id (lobby and private) that plays for this currency. */
+export async function tableIds(currency: Currency) {
+  const sql = await db();
+  const rows = await sql<{ id: string }[]>`select id from poker_tables where private and def->>'currency' = ${currency}`;
+  return [...TABLES.filter((t) => t.currency === currency).map((t) => t.id), ...rows.map((r) => r.id)];
+}
+
+/** Names for a set of table ids, private rooms included. */
+export async function tableNames(ids: string[]) {
+  const out = new Map<string, string>();
+  const rest = ids.filter((id) => {
+    const t = TABLES.find((x) => x.id === id);
+    if (t) out.set(id, t.name);
+    return !t;
+  });
+  if (rest.length) {
+    const sql = await db();
+    const rows = await sql<{ id: string; name: string }[]>`select id, def->>'name' as name from poker_tables where id = any(${rest})`;
+    for (const r of rows) out.set(r.id, r.name);
+  }
+  return out;
 }

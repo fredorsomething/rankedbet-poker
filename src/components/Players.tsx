@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmtUsd } from "@/lib/config";
-import { LevelShield, PlayerName } from "./ui";
+import { LevelShield, PlayerName, Watermark } from "./ui";
 import { IconArrowRight, IconChartLine, IconSearch } from "@tabler/icons-react";
 import { Avatar, Place } from "./icons";
 
@@ -160,7 +160,8 @@ export default function Players() {
         </div>
 
         {/* P&L leaderboard */}
-        <div className="panel lg:sticky lg:top-[110px]">
+        <div className="panel lg:sticky lg:top-[110px] relative">
+          <Watermark className="right-4 top-4 text-[12px] text-white/25" />
           <div className="px-4 pt-4 pb-2">
             <div className="font-display text-base flex items-center gap-2">
               <IconChartLine size={18} className="text-win" /> Top P&amp;L

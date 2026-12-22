@@ -33,6 +33,30 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // table screens fill the window: no footer, and chat opens from the table's own chat button
   const path = usePathname();
   const full = path.startsWith("/table/") || path.startsWith("/multi");
+  const atTable = path.startsWith("/table/");
+
+  // Phones: size the chat overlay to the part of the screen the keyboard leaves visible, so the
+  // message box and Send button stay on screen while typing.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const set = () => {
+      document.documentElement.style.setProperty("--vvh", `${vv.height}px`);
+      document.documentElement.style.setProperty("--vvt", `${vv.offsetTop}px`);
+    };
+    set();
+    vv.addEventListener("resize", set);
+    vv.addEventListener("scroll", set);
+    return () => {
+      vv.removeEventListener("resize", set);
+      vv.removeEventListener("scroll", set);
+    };
+  }, []);
+  // table screens are pinned to the window: nothing scrolls or bounces under the table
+  useEffect(() => {
+    document.documentElement.classList.toggle("locked", full);
+    return () => document.documentElement.classList.remove("locked");
+  }, [full]);
   useEffect(() => {
     const toggle = () => {
       if (isDesktop()) {
@@ -50,14 +74,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <WalletProvider>
       <MyTablesProvider>
         <SettingsProvider>
-          <div className="min-h-screen stars flex flex-col">
-            <div className="sticky top-0 z-50">
-              <StatsBar />
-              <TopNav />
+          <div className={`stars flex flex-col ${full ? "h-[100dvh] overflow-hidden" : "min-h-screen"}`}>
+            <div className={`${full ? "shrink-0" : "sticky top-0"} z-50`}>
+              {/* at a table on a phone or tablet, the site bars give way to the table */}
+              <div className={full ? "max-lg:hidden" : ""}>
+                <StatsBar />
+              </div>
+              <div className={atTable ? "max-sm:hidden" : ""}>
+                <TopNav />
+              </div>
             </div>
             <div className="flex flex-1 min-h-0">
               <aside
-                className={`${chatOpen ? "fixed inset-0 top-[94px] z-40 flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]`}
+                className={`${chatOpen ? "chat-overlay flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] ${
+                  full ? "lg:static lg:h-auto" : "lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]"
+                }`}
               >
                 <ChatSidebar />
                 <button
@@ -79,9 +110,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               >
                 <IconMessageCircle size={20} stroke={1.8} />
               </button>
-              <main className="flex-1 min-w-0 flex flex-col">
+              <main className={`flex-1 min-w-0 flex flex-col ${full ? "min-h-0 pb-[env(safe-area-inset-bottom)]" : ""}`}>
                 <TurnBanner />
-                <div className="flex-1">{children}</div>
+                <div className={full ? "flex-1 min-h-0" : "flex-1"}>{children}</div>
                 {!full && <Footer />}
               </main>
             </div>

@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { ACTION_MS } from "@/lib/config";
-import { TABLES, fmtChips, fmtUsd, type Currency } from "@/lib/config";
+import { ACTION_MS, fmtChips, fmtUsd, type Currency, type TableDef } from "@/lib/config";
 import { ChipIcon } from "./FreeChips";
 import { UsdcIcon } from "./Usdc";
 import { useApp } from "./Providers";
@@ -20,12 +19,15 @@ export type MyTable = {
   myTurn: boolean;
   deadline: number | null;
   inHand: boolean;
+  def: TableDef;
 };
+
+type Last = { id: string; name: string };
 
 const LAST_KEY = "rb:lastTable";
 const LAST_MS = 30 * 60_000;
 
-type Ctx = { tables: MyTable[]; refresh: () => Promise<void>; last: string | null; rememberTable: (id: string) => void };
+type Ctx = { tables: MyTable[]; refresh: () => Promise<void>; last: Last | null; rememberTable: (id: string, name: string) => void };
 const MyTablesCtx = createContext<Ctx>({ tables: [], refresh: async () => {}, last: null, rememberTable: () => {} });
 export const useMyTables = () => useContext(MyTablesCtx);
 
@@ -33,7 +35,7 @@ export const useMyTables = () => useContext(MyTablesCtx);
 export function MyTablesProvider({ children }: { children: React.ReactNode }) {
   const { authenticated, api } = useApp();
   const [tables, setTables] = useState<MyTable[]>([]);
-  const [last, setLast] = useState<string | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
 
   const refresh = useCallback(async () => {
     if (!authenticated) return setTables([]);
@@ -45,16 +47,16 @@ export function MyTablesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        const v = JSON.parse(localStorage.getItem(LAST_KEY) || "null") as { id: string; at: number } | null;
-        if (v && Date.now() - v.at < LAST_MS && TABLES.some((x) => x.id === v.id)) setLast(v.id);
+        const v = JSON.parse(localStorage.getItem(LAST_KEY) || "null") as { id: string; name?: string; at: number } | null;
+        if (v && v.name && Date.now() - v.at < LAST_MS) setLast({ id: v.id, name: v.name });
       } catch {}
     }, 0);
     return () => clearTimeout(t);
   }, []);
 
-  const rememberTable = useCallback((id: string) => {
-    localStorage.setItem(LAST_KEY, JSON.stringify({ id, at: Date.now() }));
-    setLast(id);
+  const rememberTable = useCallback((id: string, name: string) => {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ id, name, at: Date.now() }));
+    setLast((v) => (v?.id === id && v.name === name ? v : { id, name }));
   }, []);
 
   return <MyTablesCtx.Provider value={{ tables, refresh, last, rememberTable }}>{children}</MyTablesCtx.Provider>;
@@ -82,7 +84,7 @@ export function MyTablesButton() {
   const { tables, last } = useMyTables();
   const { here } = useHere();
   const [open, setOpen] = useState(false);
-  const lastDef = last && !tables.some((t) => t.id === last) ? TABLES.find((t) => t.id === last) : null;
+  const lastDef = last && !tables.some((t) => t.id === last.id) && last.id !== here ? last : null;
   if (!tables.length && !lastDef) return null;
   const turn = tables.some((t) => t.myTurn && t.id !== here);
   return (
@@ -90,7 +92,7 @@ export function MyTablesButton() {
       <button
         onClick={() => setOpen((v) => !v)}
         title="Your tables"
-        className={`relative flex items-center gap-1.5 h-[38px] rounded-xl border px-2.5 font-display ${
+        className={`relative flex items-center gap-1.5 h-[38px] rounded-lg border px-2.5 font-display ${
           turn ? "turn-glow border-gold" : "bg-panel2 border-line text-white hover:border-gold/60"
         }`}
       >
@@ -102,8 +104,10 @@ export function MyTablesButton() {
           </span>
         )}
       </button>
+      {open && <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />}
       {open && (
-        <div className="absolute right-0 mt-2 w-[290px] max-w-[calc(100vw-24px)] panel p-1.5 shadow-2xl z-50" onMouseLeave={() => setOpen(false)}>
+        // phones: pinned to the screen edges under the top bar so it never runs off screen
+        <div className="z-50 panel p-1.5 shadow-2xl fixed inset-x-2 top-[60px] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[300px]">
           <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">{tables.length ? "Your tables" : "Last table"}</div>
           {tables.map((t) => (
             <Link
@@ -176,7 +180,7 @@ export function TurnBanner() {
 /** Lobby section: jump straight back into the tables you're at (or the one you just left). */
 export function ContinuePlaying() {
   const { tables, last } = useMyTables();
-  const lastDef = !tables.length && last ? TABLES.find((t) => t.id === last) : null;
+  const lastDef = !tables.length && last ? last : null;
   if (!tables.length && !lastDef) return null;
   return (
     <section className="mb-5">

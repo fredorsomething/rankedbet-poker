@@ -75,7 +75,7 @@ export default function MultiTable() {
 
   const seated = tables.map((t) => t.id);
   const ids = [...seated, ...extra.filter((id) => !seated.includes(id))];
-  const defs = ids.map((id) => TABLES.find((t) => t.id === id)).filter((d): d is TableDef => !!d);
+  const defs = ids.map((id) => TABLES.find((t) => t.id === id) ?? tables.find((t) => t.id === id)?.def).filter((d): d is TableDef => !!d);
   const current = defs.find((d) => d.id === sel) ?? defs[0];
   const currentId = current?.id;
   const turnKey = tables

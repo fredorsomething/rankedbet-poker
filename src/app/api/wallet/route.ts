@@ -1,7 +1,7 @@
 import { handle, ok } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { TABLES, isFree } from "@/lib/config";
+import { tableIds, tableNames } from "@/lib/game";
 import { solBalance, usdcBalance } from "@/lib/solana";
 import { EARN_AVAILABLE, earnPosition, loadReserve, netApy } from "@/lib/earn";
 import type { TableState } from "@/lib/poker/engine";
@@ -21,14 +21,15 @@ export const GET = handle(async (req: Request) => {
     }
   }
   // USDC tables only: free chips are not money and never show in the wallet
-  const usdcTables = TABLES.filter((t) => !isFree(t)).map((t) => t.id);
+  const usdcTables = await tableIds("usdc");
   const tables = await sql<{ id: string; state: TableState }[]>`select id, state from poker_tables where id = any(${usdcTables})`;
+  const names = await tableNames(tables.map((t) => t.id));
   const atTables = tables
     .map(({ id, state }) => {
       const seat = state.seats.find((x) => x && x.userId === u.id && x.status !== "reserved");
       if (!seat) return null;
       const betting = ["preflop", "flop", "turn", "river"].includes(state.phase);
-      return { tableId: id, name: TABLES.find((t) => t.id === id)?.name ?? id, stack: seat.stack, inPot: betting ? seat.contributed : 0 };
+      return { tableId: id, name: names.get(id) ?? id, stack: seat.stack, inPot: betting ? seat.contributed : 0 };
     })
     .filter(Boolean);
   const [payouts, deposits, withdrawals, earnTxs] = await Promise.all([

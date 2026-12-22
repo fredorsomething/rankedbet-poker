@@ -44,9 +44,13 @@ export function fmtAmt(v: number, currency: Currency = "usdc", opts: { sign?: bo
 
 export const isFree = (t: { currency?: Currency }) => t.currency === "chips";
 
+export type Game = "nlh" | "plo";
+export const GAME_NAMES: Record<Game, string> = { nlh: "No-Limit Hold'em", plo: "Pot-Limit Omaha" };
+
 export type TableDef = {
   id: string;
   name: string;
+  game: Game;
   sb: number;
   bb: number;
   maxSeats: number;
@@ -54,23 +58,96 @@ export type TableDef = {
   maxBuyin: number;
   tier: "free" | "micro" | "low" | "mid" | "high";
   currency: Currency;
+  /** private rooms: joined by link or code, never listed in the lobby */
+  private?: boolean;
+  code?: string;
+  host?: string;
 };
 
 const $ = (d: number) => Math.round(d * 1e6);
 const c = (n: number) => n * CHIP;
 
+/** USDC stakes, named the standard way: NL10 / PLO10 means a $0.10 big blind. Buy-ins are 50 to 200 big blinds. */
+export const STAKES = [
+  { key: "2", sb: $(0.01), bb: $(0.02), tier: "micro" },
+  { key: "5", sb: $(0.02), bb: $(0.05), tier: "micro" },
+  { key: "10", sb: $(0.05), bb: $(0.1), tier: "low" },
+  { key: "25", sb: $(0.1), bb: $(0.25), tier: "low" },
+  { key: "50", sb: $(0.25), bb: $(0.5), tier: "mid" },
+  { key: "100", sb: $(0.5), bb: $(1), tier: "mid" },
+  { key: "200", sb: $(1), bb: $(2), tier: "high" },
+] as const;
+/** Free-chip stakes. Buy-ins are 20 to 100 big blinds. */
+export const FREE_STAKES = [
+  { key: "f10", sb: c(5), bb: c(10) },
+  { key: "f20", sb: c(10), bb: c(20) },
+  { key: "f100", sb: c(50), bb: c(100) },
+] as const;
+
+export const stakeName = (game: Game, bb: number) => `${game === "plo" ? "PLO" : "NL"}${Math.round(bb / 1e4)}`;
+
+/** Build a table definition for a game, currency, stake and seat count (used for both lobby tables and private rooms). */
+export function makeDef(p: { id: string; game: Game; currency: Currency; stake: string; seats: number; name?: string }): TableDef | null {
+  if (p.currency === "chips") {
+    const st = FREE_STAKES.find((x) => x.key === p.stake);
+    if (!st) return null;
+    const name = p.name ?? `${p.game === "plo" ? "PLO" : "NLH"} ${st.sb / CHIP}/${st.bb / CHIP}${p.seats === 2 ? " HU" : ""}`;
+    return {
+      id: p.id,
+      name,
+      game: p.game,
+      sb: st.sb,
+      bb: st.bb,
+      maxSeats: p.seats,
+      minBuyin: st.bb * 20,
+      maxBuyin: st.bb * 100,
+      tier: "free",
+      currency: "chips",
+    };
+  }
+  const st = STAKES.find((x) => x.key === p.stake);
+  if (!st) return null;
+  const name = p.name ?? `${stakeName(p.game, st.bb)}${p.seats === 2 ? " HU" : ""}`;
+  return {
+    id: p.id,
+    name,
+    game: p.game,
+    sb: st.sb,
+    bb: st.bb,
+    maxSeats: p.seats,
+    minBuyin: st.bb * 50,
+    maxBuyin: st.bb * 200,
+    tier: st.tier,
+    currency: "usdc",
+  };
+}
+
+const T = (id: string, game: Game, currency: Currency, stake: string, seats = 6, name?: string) => makeDef({ id, game, currency, stake, seats, name })!;
+
+// Older ids are kept so hand history and seated players carry over.
 export const TABLES: TableDef[] = [
-  { id: "free-1", name: "Free 5/10", sb: c(5), bb: c(10), maxSeats: 6, minBuyin: c(200), maxBuyin: c(1000), tier: "free", currency: "chips" },
-  { id: "free-2", name: "Free 5/10 II", sb: c(5), bb: c(10), maxSeats: 6, minBuyin: c(200), maxBuyin: c(1000), tier: "free", currency: "chips" },
-  { id: "free-duel", name: "Free 10/20", sb: c(10), bb: c(20), maxSeats: 2, minBuyin: c(400), maxBuyin: c(1000), tier: "free", currency: "chips" },
-  { id: "free-high", name: "Free 50/100", sb: c(50), bb: c(100), maxSeats: 6, minBuyin: c(2000), maxBuyin: c(10000), tier: "free", currency: "chips" },
-  { id: "rookie-1", name: "NL2", sb: $(0.01), bb: $(0.02), maxSeats: 6, minBuyin: $(1), maxBuyin: $(4), tier: "micro", currency: "usdc" },
-  { id: "rookie-2", name: "NL2 II", sb: $(0.01), bb: $(0.02), maxSeats: 6, minBuyin: $(1), maxBuyin: $(4), tier: "micro", currency: "usdc" },
-  { id: "duel-1", name: "NL5", sb: $(0.02), bb: $(0.05), maxSeats: 2, minBuyin: $(2), maxBuyin: $(10), tier: "micro", currency: "usdc" },
-  { id: "grinder-1", name: "NL10", sb: $(0.05), bb: $(0.1), maxSeats: 6, minBuyin: $(5), maxBuyin: $(20), tier: "low", currency: "usdc" },
-  { id: "duel-2", name: "NL25", sb: $(0.1), bb: $(0.25), maxSeats: 2, minBuyin: $(10), maxBuyin: $(50), tier: "low", currency: "usdc" },
-  { id: "shark-1", name: "NL50", sb: $(0.25), bb: $(0.5), maxSeats: 6, minBuyin: $(25), maxBuyin: $(100), tier: "mid", currency: "usdc" },
-  { id: "high-1", name: "NL200", sb: $(1), bb: $(2), maxSeats: 6, minBuyin: $(100), maxBuyin: $(400), tier: "high", currency: "usdc" },
+  T("rookie-1", "nlh", "usdc", "2"),
+  T("rookie-2", "nlh", "usdc", "2", 6, "NL2 #2"),
+  T("nl5-1", "nlh", "usdc", "5"),
+  T("grinder-1", "nlh", "usdc", "10"),
+  T("nl25-1", "nlh", "usdc", "25"),
+  T("shark-1", "nlh", "usdc", "50"),
+  T("nl100-1", "nlh", "usdc", "100"),
+  T("high-1", "nlh", "usdc", "200"),
+  T("duel-1", "nlh", "usdc", "5", 2),
+  T("duel-2", "nlh", "usdc", "25", 2),
+  T("plo5-1", "plo", "usdc", "5"),
+  T("plo10-1", "plo", "usdc", "10"),
+  T("plo25-1", "plo", "usdc", "25"),
+  T("plo50-1", "plo", "usdc", "50"),
+  T("plo100-1", "plo", "usdc", "100"),
+  T("plo-hu-10", "plo", "usdc", "10", 2),
+  T("free-1", "nlh", "chips", "f10"),
+  T("free-2", "nlh", "chips", "f10", 6, "NLH 5/10 #2"),
+  T("free-duel", "nlh", "chips", "f20", 2),
+  T("free-high", "nlh", "chips", "f100"),
+  T("free-plo", "plo", "chips", "f10"),
+  T("free-plo-high", "plo", "chips", "f100"),
 ];
 
 export const ACTION_MS = 20_000;

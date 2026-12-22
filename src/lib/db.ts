@@ -59,6 +59,14 @@ create table if not exists poker_tables (
   next_tick timestamptz,
   updated_at timestamptz not null default now()
 );
+-- each table's settings (TableDef); private rooms are created by players and joined by code
+alter table poker_tables add column if not exists def jsonb;
+alter table poker_tables add column if not exists private boolean not null default false;
+alter table poker_tables add column if not exists code text;
+alter table poker_tables add column if not exists owner_id text;
+alter table poker_tables add column if not exists created_at timestamptz not null default now();
+create unique index if not exists poker_tables_code_idx on poker_tables (code) where code is not null;
+create index if not exists poker_tables_owner_idx on poker_tables (owner_id) where private;
 
 create table if not exists deposits (
   id uuid primary key default gen_random_uuid(),
@@ -212,7 +220,8 @@ export function ensureSchema(): Promise<void> {
       const db = sql();
       await db.unsafe(SCHEMA);
       for (const t of TABLES) {
-        await db`insert into poker_tables (id, state) values (${t.id}, ${db.json(emptyState(t.maxSeats) as never)}) on conflict (id) do nothing`;
+        await db`insert into poker_tables (id, state, def) values (${t.id}, ${db.json(emptyState(t.maxSeats) as never)}, ${db.json(t as never)})
+          on conflict (id) do update set def = excluded.def`;
       }
     })().catch((e) => {
       globalThis.__schemaReady = undefined;

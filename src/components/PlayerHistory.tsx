@@ -130,6 +130,7 @@ export default function PlayerHistory({ username }: { username: string }) {
       <div className="panel p-5">
         <div className="flex flex-wrap items-end justify-between gap-x-3 mb-2">
           <div className="font-display text-base">Recent hands</div>
+          <span className="text-[12px] font-bold tracking-tight text-white/25 select-none">rankedbet.com</span>
         </div>
         {data.hands.length === 0 ? (
           <div className="text-sm text-muted py-6 text-center">No hands played yet.</div>

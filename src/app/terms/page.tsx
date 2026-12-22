@@ -3,7 +3,7 @@ import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Terms & Conditions | RankedBet" };
+export const metadata: Metadata = { title: "Terms" };
 
 const Mail = () => <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 

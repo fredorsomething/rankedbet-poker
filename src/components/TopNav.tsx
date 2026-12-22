@@ -20,7 +20,6 @@ import {
   IconPlus,
   IconSettings,
   IconShieldCheck,
-  IconSpadeFilled,
   IconTrendingUp,
   IconTrophy,
   IconUser,
@@ -39,16 +38,11 @@ const NAV = [
 
 const item = "flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-panel2";
 
-export function Logo({ size = "md", hideWordmarkOnPhone = false }: { size?: "sm" | "md"; hideWordmarkOnPhone?: boolean }) {
-  const sm = size === "sm";
+/** Text logo: "rankedbet.com". */
+export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
-    <Link href="/" className="flex items-center gap-2 shrink-0">
-      <span className={`grid place-items-center rounded-lg bg-gold text-[#1a1204] ${sm ? "w-7 h-7" : "w-8 h-8"}`}>
-        <IconSpadeFilled size={sm ? 16 : 19} />
-      </span>
-      <span className={`${hideWordmarkOnPhone ? "max-[480px]:hidden" : ""} font-bold tracking-tight text-white ${sm ? "text-lg" : "text-xl"}`}>
-        Ranked<span className="text-gold">Bet</span>
-      </span>
+    <Link href="/" className={`shrink-0 font-bold tracking-tight text-white leading-none ${size === "sm" ? "text-[16px]" : "text-[15px] sm:text-[19px]"}`}>
+      rankedbet<span className="text-gold">.com</span>
     </Link>
   );
 }
@@ -64,7 +58,7 @@ export default function TopNav() {
 
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
-      <Logo hideWordmarkOnPhone={authenticated} />
+      <Logo />
       <nav className="hidden md:flex items-center gap-1 ml-5">
         {NAV.map((n) => {
           const active = n.href === "/" ? path === "/" : path.startsWith(n.href);

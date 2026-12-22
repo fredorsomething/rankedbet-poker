@@ -1,6 +1,6 @@
 import { PublicKey, SystemProgram, Transaction, VersionedTransaction } from "@solana/web3.js";
 import { bad, handle, ok } from "@/lib/api";
-import { tickDueTables } from "@/lib/game";
+import { cleanupPrivate, tickDueTables } from "@/lib/game";
 import { reconcile } from "@/lib/payments";
 import { db } from "@/lib/db";
 import { buildUserTx, connection, escrow } from "@/lib/solana";
@@ -89,5 +89,6 @@ export const GET = handle(async (req: Request) => {
   }
   await tickDueTables();
   await reconcile(true);
+  await cleanupPrivate().catch((e) => console.error("cleanup rooms", e));
   return ok({ ok: true });
 });
