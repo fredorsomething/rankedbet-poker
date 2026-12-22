@@ -10,7 +10,17 @@ import PokerTable from "./PokerTable";
 import { useApp } from "./Providers";
 import { useSettings } from "./Settings";
 import { Modal, usePoll, useSize } from "./ui";
-import { IconArrowLeft, IconCheck, IconChevronLeft, IconChevronRight, IconLayoutGrid, IconPlus, IconSquare, IconX } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconArrowsMaximize,
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconLayoutGrid,
+  IconPlus,
+  IconSquare,
+  IconX,
+} from "@tabler/icons-react";
 
 const EXTRA_KEY = "rb:multiExtra";
 const MODE_KEY = "rb:multiMode";
@@ -114,12 +124,12 @@ export default function MultiTable() {
           <IconArrowLeft size={17} />
           <span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
         </Link>
-        <div className="min-w-0">
-          <div className="font-display text-[17px] sm:text-xl leading-none">Multi-table</div>
-          <div className="text-muted text-[11px] mt-0.5 truncate">
+        <div className="min-w-0 flex items-center gap-2.5 text-[13px] whitespace-nowrap overflow-hidden">
+          <span className="font-semibold text-[15px] sm:text-base text-white">Multi-table</span>
+          <span className="text-muted truncate">
             {defs.length ? `${defs.length} table${defs.length === 1 ? "" : "s"}` : "No tables yet"}
             {turns > 0 && <span className="text-gold font-semibold"> · your turn at {turns}</span>}
-          </div>
+          </span>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           <div className="flex gap-0.5 rounded-xl bg-black/30 border border-line p-0.5" role="tablist" aria-label="View">
@@ -142,6 +152,16 @@ export default function MultiTable() {
               <IconLayoutGrid size={17} stroke={2} />
             </button>
           </div>
+          {current && (
+            <Link
+              href={`/table/${current.id}`}
+              className="icon-btn !h-8 whitespace-nowrap"
+              title={`Leave multi-table and play just ${current.name}. Your other tables stay saved here.`}
+            >
+              <IconArrowsMaximize size={16} stroke={2} />
+              <span className="max-sm:hidden ml-1 text-sm">Play one table</span>
+            </Link>
+          )}
           <button className="btn btn-green !py-1 !px-2.5 text-sm whitespace-nowrap" onClick={() => setAdding(true)}>
             <IconPlus size={16} stroke={2.6} />
             <span className="max-sm:hidden">Add tables</span>

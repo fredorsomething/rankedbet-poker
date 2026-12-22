@@ -10,14 +10,15 @@ import StatsBar from "./StatsBar";
 import Footer from "./Footer";
 import { MyTablesProvider, TurnBanner } from "./MyTables";
 import { SettingsProvider } from "./Settings";
-import { IconLayoutSidebarLeftCollapse, IconMessageCircle } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconMessageCircle } from "@tabler/icons-react";
 
 const CHAT_KEY = "rb:chatCollapsed";
 
 const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
-const tab =
-  "place-items-center w-11 h-11 rounded-xl border border-line bg-[#13141f] text-[#c9cbe0] hover:text-white hover:border-[#3a3f58] shadow-[0_4px_14px_rgba(0,0,0,.45)] transition-colors";
+// tab stuck to the chat panel's edge (close) or the window's left edge (open)
+const edge =
+  "items-center justify-center border border-line bg-[#13141f] text-[#c9cbe0] hover:text-white hover:bg-[#1a1c2b] shadow-[0_4px_14px_rgba(0,0,0,.4)] transition-colors";
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [chatOpen, setChatOpen] = useState(false); // mobile overlay
@@ -87,7 +88,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <div className="flex flex-1 min-h-0">
               <aside
                 className={`${chatOpen ? "chat-overlay flex" : "hidden"} ${collapsed ? "lg:hidden" : "lg:flex"} lg:z-30 w-full lg:w-[320px] shrink-0 border-r border-line bg-[#0e0f18] ${
-                  full ? "lg:static lg:h-auto" : "lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]"
+                  full ? "lg:relative lg:h-auto" : "lg:h-[calc(100vh-94px)] lg:sticky lg:top-[94px]"
                 }`}
               >
                 <ChatSidebar />
@@ -96,9 +97,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   onClick={() => (isDesktop() ? setChatCollapsed(true) : setChatOpen(false))}
                   aria-label="Minimize chat"
                   title="Minimize chat"
-                  className={`${tab} grid absolute max-lg:!w-10 max-lg:!h-10 max-lg:right-3 max-lg:top-2 lg:-right-[56px] lg:bottom-[18px] ${full ? "lg:!hidden" : ""}`}
+                  className={`${edge} flex absolute max-lg:right-2 max-lg:top-2 max-lg:w-9 max-lg:h-9 max-lg:rounded-lg max-lg:border lg:top-1/2 lg:-translate-y-1/2 lg:-right-[22px] lg:w-[22px] lg:h-16 lg:rounded-r-lg lg:border-l-0`}
                 >
-                  <IconLayoutSidebarLeftCollapse size={20} stroke={1.8} />
+                  <IconChevronLeft size={18} stroke={2} />
                 </button>
               </aside>
               <button
@@ -106,9 +107,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 onClick={() => (isDesktop() ? setChatCollapsed(false) : setChatOpen(true))}
                 aria-label="Open chat"
                 title="Open chat"
-                className={`${tab} ${chatOpen || full ? "hidden" : "grid"} ${collapsed && !full ? "lg:grid" : "lg:hidden"} fixed left-3 bottom-[18px] z-30`}
+                className={`${edge} ${chatOpen ? "hidden" : "flex"} ${collapsed ? "lg:flex" : "lg:hidden"} fixed left-0 top-1/2 -translate-y-1/2 z-30 flex-col gap-1 w-[26px] h-[72px] rounded-r-lg border-l-0`}
               >
-                <IconMessageCircle size={20} stroke={1.8} />
+                <IconMessageCircle size={15} stroke={1.9} />
+                <IconChevronRight size={15} stroke={2.2} />
               </button>
               <main className={`flex-1 min-w-0 flex flex-col ${full ? "min-h-0 pb-[env(safe-area-inset-bottom)]" : ""}`}>
                 <TurnBanner />

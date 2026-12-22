@@ -28,7 +28,6 @@ export default function ChatSidebar() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [online, setOnline] = useState<number | null>(null);
   const [gifsOn, setGifsOn] = useState(false);
   const [picker, setPicker] = useState(false);
   const lastId = useRef(0);
@@ -49,11 +48,6 @@ export default function ChatSidebar() {
     2500,
     [authenticated],
   );
-
-  usePoll(async () => {
-    const r = await fetch("/api/lobby").then((x) => x.json());
-    if (typeof r.online === "number") setOnline(r.online);
-  }, 20_000);
 
   useEffect(() => {
     fetch("/api/gifs?probe=1")
@@ -110,8 +104,6 @@ export default function ChatSidebar() {
     <div className="flex flex-col w-full h-full">
       <div className="flex items-center gap-2 px-4 h-12 border-b border-line text-sm">
         <span className="font-semibold text-white">Chat</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-win" />
-        <span className="text-muted">{online ?? "…"} online</span>
       </div>
       <div
         ref={box}

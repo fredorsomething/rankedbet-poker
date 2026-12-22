@@ -16,7 +16,7 @@ export function UsdcIcon({ className = "" }: { className?: string }) {
 /** An amount of USDC: the coin, then the number (no "$"). */
 export function Usdc({ v, sign = false, className = "" }: { v: number; sign?: boolean; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 ${className}`}>
+    <span className={`inline-flex items-center gap-1 align-middle ${className}`}>
       <UsdcIcon />
       {fmtUsd(v, { sign }).replace("$", "")}
     </span>
@@ -26,7 +26,7 @@ export function Usdc({ v, sign = false, className = "" }: { v: number; sign?: bo
 /** Two USDC amounts with one coin, e.g. blinds "0.05/0.10". */
 export function UsdcPair({ a, b, sep = "/" }: { a: number; b: number; sep?: string }) {
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-1 align-middle">
       <UsdcIcon />
       {fmtUsd(a).replace("$", "")}
       {sep}

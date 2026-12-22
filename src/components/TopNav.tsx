@@ -77,14 +77,17 @@ export default function TopNav() {
         })}
       </nav>
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={openSettings}
-          title="Settings"
-          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-lg bg-panel2 border border-line hover:border-[#3a3f58] text-[#c9cbe0] hover:text-white"
-        >
-          <IconSettings size={19} stroke={1.8} />
-        </button>
+        {/* signed in, settings live in the profile menu; signed out there's no menu, so keep a button */}
+        {!(ready && authenticated && me) && (
+          <button
+            type="button"
+            onClick={openSettings}
+            title="Settings"
+            className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-lg bg-panel2 border border-line hover:border-[#3a3f58] text-[#c9cbe0] hover:text-white"
+          >
+            <IconSettings size={19} stroke={1.8} />
+          </button>
+        )}
         {ready && authenticated && me ? (
           <>
             <MyTablesButton />

@@ -12,7 +12,7 @@ import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { PRESETS, useSettings } from "./Settings";
 import { Usdc, UsdcIcon, UsdcPair } from "./Usdc";
 import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
-import { IconArrowLeft, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconLink, IconMessageCircle, IconSettings, IconX } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowsMaximize, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconLink, IconX } from "@tabler/icons-react";
 import { Avatar } from "./icons";
 
 type Resp = { view: TableView; serverTime: number };
@@ -121,7 +121,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
     if (!tile) rememberTable(def.id, def.name); // powers "Rejoin" in the lobby and the My tables menu
   }, [tile, def.id, def.name, rememberTable]);
   const { api, me, authenticated, login, refreshMe } = useApp();
-  const { settings, open: openSettings } = useSettings();
+  const { settings } = useSettings();
   const free = isFree(def);
   const { info, refresh: refreshWallet } = useWallet();
   const sign = useSigner();
@@ -356,6 +356,14 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
             </Link>
             <span className="text-[11px] text-muted whitespace-nowrap max-sm:hidden">{blinds}</span>
             <div className="ml-auto flex items-center gap-1">
+              <Link
+                href={`/table/${def.id}`}
+                className="icon-btn !h-6 !min-w-6 !px-1.5 text-xs"
+                title="Play just this table"
+                aria-label={`Play just ${def.name}`}
+              >
+                <IconArrowsMaximize size={13} stroke={2.2} />
+              </Link>
               {leaveBtn}
               {onClose && (
                 <button className="icon-btn !h-6 !min-w-6 !px-1.5 text-xs" onClick={onClose} title="Remove from this view">
@@ -372,27 +380,25 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                 <span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
               </Link>
             )}
-            <div className="min-w-0">
-              <div className="font-display text-[17px] sm:text-xl leading-none truncate">{def.name}</div>
-              <div className="text-muted text-[11px] mt-0.5 truncate">
-                {def.game === "plo" ? "PLO" : "NLH"} · {blinds}
-                <span className="max-md:hidden">
-                  {" "}
-                  · Buy-in {free ? <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" /> : <UsdcPair a={def.minBuyin} b={def.maxBuyin} sep="–" />} ·{" "}
-                  {free ? "free chips, no cash value" : "0% rake"}
+            {/* one line: name, then the table's details, all centred on the same axis */}
+            <div className="min-w-0 flex items-center gap-2.5 text-[13px] whitespace-nowrap overflow-hidden">
+              <span className="font-semibold text-[15px] sm:text-base text-white truncate">{def.name}</span>
+              <span className="flex items-center gap-1.5 text-muted">
+                <span className="text-white/80">{def.game === "plo" ? "PLO" : "NLH"}</span>
+                <span className="text-white/25">·</span>
+                {blinds}
+                <span className="max-md:hidden flex items-center gap-1.5">
+                  <span className="text-white/25">·</span>
+                  Buy-in {free ? <ChipsPair a={def.minBuyin} b={def.maxBuyin} sep="–" /> : <UsdcPair a={def.minBuyin} b={def.maxBuyin} sep="–" />}
+                  <span className="text-white/25">·</span>
+                  {free ? "Play money" : "0% rake"}
                 </span>
-              </div>
+              </span>
             </div>
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
               {def.private && def.code && <InviteButton id={def.id} code={def.code} />}
               <button className="icon-btn xl:hidden" onClick={() => setShowLog(true)} title="Hand log and fairness">
                 <IconHistory size={18} stroke={1.8} />
-              </button>
-              <button className="icon-btn" onClick={openSettings} title="Settings">
-                <IconSettings size={18} stroke={1.8} />
-              </button>
-              <button className="icon-btn" onClick={() => window.dispatchEvent(new Event("rb:toggleChat"))} title="Chat">
-                <IconMessageCircle size={18} stroke={1.8} />
               </button>
               {variant === "page" && (
                 <Link href="/multi" className="icon-btn max-sm:hidden" title="Multi-table: play several tables at once">
@@ -608,19 +614,22 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                       )}
                     </div>
                   ) : authenticated ? (
-                    <div className="text-muted leading-snug">
-                      Pick an open <b className="text-white">SIT</b> spot to buy in.{" "}
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted leading-none">
+                      <span>
+                        Pick an open <b className="text-white font-semibold">SIT</b> spot to buy in.
+                      </span>
                       {free ? (
                         <>
-                          You have{" "}
-                          <b className="text-white">
-                            <Chips v={me?.playChips ?? 0} />
-                          </b>{" "}
-                          free chips. <ClaimLink onResult={(msg, kind) => setToast({ msg, kind })} />
+                          <span>You have</span>
+                          <Chips v={me?.playChips ?? 0} className="text-white font-semibold" />
+                          <span>free chips.</span>
+                          <ClaimLink onResult={(msg, kind) => setToast({ msg, kind })} />
                         </>
                       ) : (
                         <>
-                          You have <b className="text-white">{info ? <Usdc v={spendableOf(info)} /> : "…"}</b> USDC.{" "}
+                          <span>You have</span>
+                          {info ? <Usdc v={spendableOf(info)} className="text-white font-semibold" /> : <span>…</span>}
+                          <span>USDC.</span>
                           <DepositLink className="text-gold hover:underline">Deposit</DepositLink>
                         </>
                       )}
@@ -640,7 +649,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
 
           {/* hand log and fairness: a side column on wide screens, a popup otherwise */}
           {!tile && (
-            <aside className="hidden xl:flex flex-col w-[260px] shrink-0 gap-3 py-3 pr-4">
+            <aside className="hidden xl:flex flex-col w-[240px] shrink-0 gap-3 py-4 pr-4 pl-1">
               <HandLog view={view} defId={def.id} />
             </aside>
           )}
@@ -674,35 +683,35 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
 function HandLog({ view, defId }: { view: TableView | null; defId: string }) {
   return (
     <>
-      <div className="panel p-3 flex-1 min-h-0 flex flex-col">
-        <div className="font-display text-base mb-1.5">Hand log</div>
-        <div className="space-y-1 text-[12.5px] text-[#b9bcd3] overflow-y-auto no-scrollbar max-h-[50dvh] xl:max-h-none flex-1 min-h-0">
+      <div className="flex-1 min-h-0 flex flex-col px-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted/80 mb-2">Hand log</div>
+        <div className="space-y-1 text-[12.5px] text-[#8f93ad] overflow-y-auto no-scrollbar max-h-[50dvh] xl:max-h-none flex-1 min-h-0">
           {view?.log
             .slice()
             .reverse()
             .map((l, i) => (
-              <div key={i} className={i === 0 ? "text-white" : ""}>
+              <div key={i} className={i === 0 ? "text-[#d4d6e6]" : ""}>
                 {l}
               </div>
             ))}
           {!view?.log.length && <div className="text-muted">Nothing yet.</div>}
         </div>
       </div>
-      <div className="panel p-3 text-[11px] text-muted space-y-1.5 shrink-0">
-        <div className="font-display text-base text-white">Provably fair</div>
+      <div className="px-1 pt-3 border-t border-white/[.06] text-[11px] text-muted/80 space-y-1.5 shrink-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted/80">Provably fair</div>
         {view?.seedHash && (
           <div>
             Hand #{view.handNo} commitment:
-            <div className="font-mono break-all text-[#b9bcd3] line-clamp-2">{view.seedHash}</div>
+            <div className="font-mono break-all text-[#7d8199] line-clamp-2">{view.seedHash}</div>
           </div>
         )}
         {view?.lastHand && (
           <div>
             Hand #{view.lastHand.handNo} seed:
-            <div className="font-mono break-all text-[#b9bcd3] line-clamp-2">{view.lastHand.seed}</div>
+            <div className="font-mono break-all text-[#7d8199] line-clamp-2">{view.lastHand.seed}</div>
           </div>
         )}
-        <Link href={`/fairness?table=${defId}`} className="text-gold hover:underline">
+        <Link href={`/fairness?table=${defId}`} className="text-gold/80 hover:text-gold hover:underline">
           Verify hands <IconArrowRight size={13} className="inline align-[-2px]" />
         </Link>
       </div>
