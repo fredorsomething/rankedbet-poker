@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Cookies and local storage:</strong> we and Privy use cookies and similar browser storage to keep you signed in, keep your session secure and
-          remember your preferences. We do not use advertising cookies.
+          remember your preferences. A random ID stored in your browser lets us count how many people are on the Site. We do not use advertising cookies.
         </li>
       </ul>
       <h3>Payment information</h3>

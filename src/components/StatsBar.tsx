@@ -9,6 +9,22 @@ import { LanguagePicker } from "./Language";
 import { usePoll } from "./ui";
 import { IconBrandDiscordFilled, IconBrandX, IconTrendingUp } from "@tabler/icons-react";
 
+let visitor: string | null = null;
+/** Random id for this browser, so everyone with the site open is counted once. */
+function visitorId() {
+  if (visitor) return visitor;
+  try {
+    visitor = localStorage.getItem("rb:visitor");
+  } catch {}
+  if (!visitor) {
+    visitor = crypto.randomUUID();
+    try {
+      localStorage.setItem("rb:visitor", visitor);
+    } catch {}
+  }
+  return visitor;
+}
+
 type Stats = { online: number; hands: number; biggestPot: number; paidOut: number; earnApy: number | null };
 
 export const STATS_BAR_H = 30;
@@ -26,7 +42,7 @@ export default function StatsBar() {
   const [s, setS] = useState<Stats | null>(null);
   const { info } = useWallet();
   const load = useCallback(async () => {
-    const r = await fetch("/api/stats", { cache: "no-store" });
+    const r = await fetch(`/api/stats?v=${visitorId()}`, { cache: "no-store" });
     if (r.ok) setS(await r.json());
   }, []);
   usePoll(load, 30_000, []);

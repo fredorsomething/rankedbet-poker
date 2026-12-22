@@ -201,6 +201,12 @@ alter table hands add column if not exists fair jsonb;
 create index if not exists hands_table_idx on hands (table_id, id desc);
 create index if not exists hands_players_idx on hands using gin (players jsonb_path_ops);
 
+-- browsers with the site open, for the online count
+create table if not exists visitors (
+  id text primary key,
+  last_seen timestamptz not null default now()
+);
+create index if not exists visitors_seen_idx on visitors (last_seen);
 create table if not exists chat (
   id bigserial primary key,
   user_id text not null references users(id),
