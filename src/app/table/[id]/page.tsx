@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getDef } from "@/lib/game";
+import Link from "next/link";
+import { getDef, isClosed } from "@/lib/game";
 import { CHIP, GAME_NAMES, fmtUsd } from "@/lib/config";
 import PokerTable from "@/components/PokerTable";
 import { pageMeta } from "@/lib/seo";
@@ -21,6 +22,18 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const def = await getDef(id).catch(() => null);
   if (!def) notFound();
+  if (def.private && (await isClosed(id)))
+    return (
+      <div className="grid place-items-center min-h-[60vh] p-4">
+        <div className="panel p-8 text-center max-w-sm">
+          <div className="font-display text-xl mb-1.5">This table has closed</div>
+          <p className="text-sm text-muted mb-4">Ask the host for a new link, or pick another table.</p>
+          <Link href="/" className="btn btn-green">
+            Go to the lobby
+          </Link>
+        </div>
+      </div>
+    );
   return (
     <div className="table-page">
       <PokerTable def={def} />

@@ -457,7 +457,9 @@ export const ARTICLES: Article[] = [
       },
       {
         h: "Good to know",
-        p: [`You can keep up to three private tables. A table that sits empty for a day frees its code. Everyone playing must be 18+.`],
+        p: [
+          `You can keep up to three private tables and delete the ones you're done with from the lobby. A table that sits empty for a day frees its code. Everyone playing must be 18+.`,
+        ],
       },
     ],
     faq: [

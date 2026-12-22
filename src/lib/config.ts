@@ -86,6 +86,9 @@ export const FREE_STAKES = [
 
 export const stakeName = (game: Game, bb: number) => `${game === "plo" ? "PLO" : "NL"}${Math.round(bb / 1e4)}`;
 
+/** Private tables a player can have at once. */
+export const MAX_ROOMS = 3;
+
 /** Build a table definition for a game, currency, stake and seat count (used for both lobby tables and private rooms). */
 export function makeDef(p: { id: string; game: Game; currency: Currency; stake: string; seats: number; name?: string }): TableDef | null {
   if (p.currency === "chips") {

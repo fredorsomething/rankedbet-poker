@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes, randomInt } from "crypto";
 import type postgres from "postgres";
-import { ACTION_MS, CHIP, TABLES, isFree, makeDef, type Currency, type Game, type TableDef } from "./config";
+import { ACTION_MS, CHIP, MAX_ROOMS, TABLES, isFree, makeDef, type Currency, type Game, type TableDef } from "./config";
 import { db, type UserRow } from "./db";
 import { bad, defer } from "./api";
 import {
@@ -330,7 +330,6 @@ export async function lobby() {
 /* ============================ PRIVATE ROOMS ============================ */
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const MAX_ROOMS = 3;
 export const privateId = (code: string) => `p-${code.toLowerCase()}`;
 const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
 const isEmpty = (s: TableState) => s.seats.every((x) => !x || isBotId(x.userId));
@@ -339,26 +338,49 @@ const isEmpty = (s: TableState) => s.seats.every((x) => !x || isBotId(x.userId))
 export async function createPrivate(u: UserRow & { username: string }, opts: { game: Game; currency: Currency; stake: string; seats: number }) {
   if (opts.game !== "nlh" && opts.game !== "plo") throw bad("Pick a game");
   if (opts.currency !== "usdc" && opts.currency !== "chips") throw bad("Pick USDC or free chips");
-  if (opts.seats !== 2 && opts.seats !== 6) throw bad("Rooms are heads-up or 6-max");
+  if (opts.seats !== 2 && opts.seats !== 6) throw bad("Tables are heads-up or 6-max");
   const sql = await db();
-  const mine = await sql<{ id: string; state: TableState }[]>`select id, state from poker_tables where private and owner_id = ${u.id} and code is not null`;
-  // an empty room is recycled to make space for a new one
-  const empty = mine.filter((r) => isEmpty(r.state));
-  if (mine.length >= MAX_ROOMS && empty.length) await sql`update poker_tables set code = null where id = ${empty[0].id} and private`;
-  else if (mine.length >= MAX_ROOMS) throw bad(`You can have ${MAX_ROOMS} private rooms open at once`);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = newCode();
-    const id = privateId(code);
-    const base = makeDef({ id, game: opts.game, currency: opts.currency, stake: opts.stake, seats: opts.seats });
-    if (!base) throw bad("Unknown stakes");
-    const def: TableDef = { ...base, name: `${u.username}'s ${base.name}`, private: true, code, host: u.username };
-    const [row] = await sql<{ id: string }[]>`
-      insert into poker_tables (id, state, def, private, code, owner_id)
-      values (${id}, ${sql.json(emptyState(def.maxSeats) as never)}, ${sql.json(def as never)}, true, ${code}, ${u.id})
-      on conflict do nothing returning id`;
-    if (row) return def;
-  }
-  throw bad("Could not create the room, try again");
+  return sql.begin(async (tx) => {
+    // one at a time per player, so quick double clicks can't get past the limit
+    await tx`select 1 from users where id = ${u.id} for update`;
+    const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from poker_tables where private and owner_id = ${u.id} and code is not null`;
+    if (n >= MAX_ROOMS) throw bad(`You already have ${MAX_ROOMS} private tables. Delete one to make another.`);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = newCode();
+      const id = privateId(code);
+      const base = makeDef({ id, game: opts.game, currency: opts.currency, stake: opts.stake, seats: opts.seats });
+      if (!base) throw bad("Unknown stakes");
+      const def: TableDef = { ...base, name: `${u.username}'s ${base.name}`, private: true, code, host: u.username };
+      const [row] = await tx<{ id: string }[]>`
+        insert into poker_tables (id, state, def, private, code, owner_id)
+        values (${id}, ${tx.json(emptyState(def.maxSeats) as never)}, ${tx.json(def as never)}, true, ${code}, ${u.id})
+        on conflict do nothing returning id`;
+      if (row) return def;
+    }
+    throw bad("Could not create the table, try again");
+  });
+}
+
+/**
+ * Delete a private table you created. Refused while anyone is seated or buying in, so nobody's money
+ * is touched. The row stays for hand history and payouts; it just stops being joinable or listed.
+ */
+export async function deletePrivate(userId: string, id: string) {
+  const sql = await db();
+  const [own] = await sql`select 1 from poker_tables where id = ${id} and private and owner_id = ${userId} and code is not null`;
+  if (!own) throw bad("Table not found", 404);
+  await withTable(id, async (s, _cfg, _fx, _now, tx) => {
+    if (s.seats.some((x) => x?.userId === userId)) throw bad("You're still seated there. Leave the table first.");
+    if (!isEmpty(s)) throw bad("Players are still seated there. You can delete it once they leave.");
+    await tx`update poker_tables set code = null where id = ${id}`;
+  });
+}
+
+/** A private table that was deleted or timed out, with nobody left at it. */
+export async function isClosed(id: string) {
+  const sql = await db();
+  const [row] = await sql<{ state: TableState }[]>`select state from poker_tables where id = ${id} and private and code is null`;
+  return !!row && isEmpty(row.state);
 }
 
 /** Look up a private room by its code. */
@@ -370,7 +392,7 @@ export async function findPrivate(code: string) {
   if (c.length !== 6) throw bad("Codes are 6 characters");
   const sql = await db();
   const [row] = await sql<{ def: TableDef }[]>`select def from poker_tables where private and code = ${c}`;
-  if (!row) throw bad("No room with that code", 404);
+  if (!row) throw bad("No table with that code", 404);
   return row.def;
 }
 
@@ -399,7 +421,7 @@ export async function assertOpen(id: string) {
   const sql = await db();
   const [row] = await sql<{ code: string | null }[]>`select code from poker_tables where id = ${id} and private`;
   if (!row) throw bad("Table not found", 404);
-  if (!row.code) throw bad("This room has closed");
+  if (!row.code) throw bad("This table has closed");
 }
 
 /** Every table id (lobby and private) that plays for this currency. */

@@ -3,13 +3,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DAILY_CHIPS, FREE_STAKES, GAME_NAMES, STAKES, fmtChips, fmtUsd, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
+import {
+  DAILY_CHIPS,
+  FREE_STAKES,
+  GAME_NAMES,
+  MAX_ROOMS,
+  STAKES,
+  fmtChips,
+  fmtUsd,
+  isFree,
+  makeDef,
+  type Currency,
+  type Game,
+  type TableDef,
+} from "@/lib/config";
 import { Chips, ChipIcon, ChipsPair, useFreeChips } from "./FreeChips";
 import { UsdcIcon, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
 import { ContinuePlaying } from "./MyTables";
 import { Modal, Toast, usePoll } from "./ui";
-import { IconCopy, IconLock, IconPlus } from "@tabler/icons-react";
+import { IconCopy, IconLock, IconPlus, IconTrash } from "@tabler/icons-react";
 
 type LobbyTable = TableDef & {
   players: number;
@@ -306,6 +319,9 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
   const [busy, setBusy] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const full = rooms.length >= MAX_ROOMS;
 
   usePoll(
     async () => {
@@ -334,15 +350,30 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
     setCopied(id);
     setTimeout(() => setCopied(null), 1500);
   };
+  const remove = async (id: string) => {
+    setDeleting(true);
+    try {
+      setRooms((await api<{ rooms: Room[] }>(`/api/rooms?id=${encodeURIComponent(id)}`, { method: "DELETE" })).rooms);
+    } catch (err) {
+      onError((err as Error).message);
+    }
+    setDeleting(false);
+    setConfirming(null);
+  };
 
   return (
-    <section className="panel p-3 flex flex-col gap-2.5 min-w-0">
+    <section className="panel p-3 flex flex-col gap-2.5 min-w-0 @container">
       <div className="flex items-center gap-1.5 text-sm font-semibold">
         <IconLock size={15} className="text-muted" /> Private tables
         <span className="text-muted font-normal text-xs ml-1 max-xl:hidden">Play with friends by link or code</span>
+        {rooms.length > 0 && (
+          <span className="ml-auto text-xs text-muted font-medium tabular-nums">
+            {rooms.length}/{MAX_ROOMS}
+          </span>
+        )}
       </div>
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-        <button className="btn btn-violet shrink-0" onClick={onCreate}>
+        <button className="btn btn-violet shrink-0" onClick={onCreate} disabled={full}>
           <IconPlus size={16} stroke={2.4} /> Create table
         </button>
         <form onSubmit={join} className="flex gap-2 min-w-0 sm:flex-[1_1_200px]">
@@ -360,23 +391,46 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
           </button>
         </form>
       </div>
+      {full && <div className="text-xs text-muted">You have {MAX_ROOMS} private tables. Delete one to make another.</div>}
       {rooms.length > 0 && (
-        <div className="rounded-lg border border-line overflow-y-auto max-h-[96px] no-scrollbar">
+        <div className="rounded-lg border border-line">
           {rooms.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 px-3 sm:px-4 py-2.5 border-b border-line last:border-b-0">
-              <Link href={`/table/${r.id}`} className="min-w-0 flex-1">
-                <div className="font-semibold truncate">{r.name}</div>
-                <div className="text-xs text-muted flex items-center gap-1.5">
-                  <Pair t={r} a={r.sb} b={r.bb} /> · {r.players}/{r.maxSeats} seated
-                </div>
-              </Link>
-              <span className="font-mono font-semibold tracking-widest text-sm text-white/90">{r.code}</span>
-              <button className="icon-btn" title="Copy invite link" onClick={() => copy(r.id)}>
-                {copied === r.id ? <span className="text-xs text-win px-1">Copied</span> : <IconCopy size={16} />}
-              </button>
-              <Link href={`/table/${r.id}`} className="btn btn-green !py-1 !px-3 text-sm">
-                Open
-              </Link>
+            <div key={r.id} className="flex items-center gap-1.5 pl-3 pr-1.5 h-12 md:h-10 border-b border-line last:border-b-0 text-sm">
+              {confirming === r.id ? (
+                <>
+                  <span className="min-w-0 flex-1 truncate">Delete {r.name}?</span>
+                  <button className="btn btn-red !py-1 !px-2.5 text-[13px]" disabled={deleting} onClick={() => remove(r.id)}>
+                    {deleting ? "Deleting…" : "Delete"}
+                  </button>
+                  <button className="btn btn-dark !py-1 !px-2.5 text-[13px]" disabled={deleting} onClick={() => setConfirming(null)}>
+                    Keep
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link href={`/table/${r.id}`} className="min-w-0 flex-1 hover:text-gold">
+                    <div className="font-semibold truncate leading-tight">{r.name}</div>
+                    <div className="text-[11px] text-muted leading-tight">
+                      {r.players}/{r.maxSeats} seated
+                    </div>
+                  </Link>
+                  <span className="hidden @[300px]:inline font-mono font-semibold tracking-wider text-[13px] text-white/90 mr-1">{r.code}</span>
+                  <button className="icon-btn !h-8 !min-w-8" title="Copy invite link" aria-label="Copy invite link" onClick={() => copy(r.id)}>
+                    {copied === r.id ? <span className="text-xs text-win px-1">Copied</span> : <IconCopy size={16} />}
+                  </button>
+                  <button
+                    className="icon-btn !h-8 !min-w-8 hover:!text-red-400"
+                    title="Delete table"
+                    aria-label={`Delete ${r.name}`}
+                    onClick={() => setConfirming(r.id)}
+                  >
+                    <IconTrash size={16} />
+                  </button>
+                  <Link href={`/table/${r.id}`} className="hidden @[330px]:inline-flex btn btn-green !py-1 !px-2.5 text-[13px]">
+                    Open
+                  </Link>
+                </>
+              )}
             </div>
           ))}
         </div>
