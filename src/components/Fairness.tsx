@@ -123,8 +123,12 @@ export default function Fairness() {
                 <div className="text-sm flex-1 min-w-[160px]">
                   {h.winners?.map((w) => (
                     <div key={w.username}>
-                      <b>{w.username}</b> won {fmtAmt(Number(w.won), TABLES.find((t) => t.id === table)?.currency)}
-                      {TABLES.find((t) => t.id === table)?.currency === "chips" ? " chips" : ""} {w.hand && <span className="text-muted">· {w.hand}</span>}
+                      <b>{w.username}</b> won{" "}
+                      <span className={`font-semibold ${TABLES.find((t) => t.id === table)?.currency === "chips" ? "text-gold" : "text-win"}`}>
+                        {fmtAmt(Number(w.won), TABLES.find((t) => t.id === table)?.currency)}
+                        {TABLES.find((t) => t.id === table)?.currency === "chips" ? " chips" : ""}
+                      </span>{" "}
+                      {w.hand && <span className="text-muted">· {w.hand}</span>}
                     </div>
                   ))}
                 </div>

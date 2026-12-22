@@ -86,9 +86,9 @@ export default function Lobby() {
   const privateRooms = <PrivateRooms onCreate={() => (authenticated ? setCreating(true) : login())} onError={(msg) => setToast({ msg, kind: "error" })} />;
 
   return (
-    <div className="p-3 sm:p-6 max-w-[1100px] mx-auto">
+    <div className="p-3 sm:p-6 max-w-[920px] mx-auto">
       {/* banner, with private tables beside it from tablet width up */}
-      <div className="grid md:grid-cols-[minmax(0,440px)_1fr] gap-3 mb-4">
+      <div className="grid md:grid-cols-[minmax(0,440px)_minmax(270px,1fr)] gap-3 mb-4">
         <Hero
           onPlay={() => {
             if (!authenticated) return login();
@@ -122,7 +122,7 @@ export default function Lobby() {
         />
         <Seg value={game} onChange={setGame} options={GAMES} />
         <Seg value={size} onChange={setSize} options={SIZES} />
-        <div className="ml-auto hidden lg:flex items-center gap-4 text-[13px] text-muted whitespace-nowrap">
+        <div className="ml-auto hidden xl:flex items-center gap-4 text-[13px] text-muted whitespace-nowrap">
           <span>
             <b className="text-white font-medium">{data?.online ?? "…"}</b> online
           </span>
@@ -197,17 +197,17 @@ function Pair({ t, a, b, sep = "/" }: { t: { currency: Currency }; a: number; b:
   return isFree(t) ? <ChipsPair a={a} b={b} sep={sep} /> : <UsdcPair a={a} b={b} sep={sep} />;
 }
 
-const COLS = "grid grid-cols-[1fr_auto_auto] sm:grid-cols-[1.3fr_1fr_1.2fr_1fr_auto] gap-x-3 sm:gap-x-4";
+const COLS = "grid grid-cols-[1fr_auto_auto] @[600px]:grid-cols-[minmax(106px,1fr)_1.1fr_1.45fr_1.3fr_auto] gap-x-3 @[600px]:gap-x-4";
 
 function TableList({ tables }: { tables: LobbyTable[] }) {
   return (
-    <div className="panel overflow-hidden">
-      <div className={`${COLS} px-3 sm:px-4 py-2 text-[11px] uppercase tracking-wide text-muted border-b border-line`}>
+    <div className="panel overflow-hidden @container">
+      <div className={`${COLS} px-3 @[600px]:px-5 py-2.5 text-xs uppercase tracking-wide text-muted border-b border-line`}>
         <span>Table</span>
-        <span className="max-sm:hidden">Blinds</span>
-        <span className="max-sm:hidden">Buy-in</span>
+        <span className="hidden @[600px]:block">Blinds</span>
+        <span className="hidden @[600px]:block">Buy-in</span>
         <span>Players</span>
-        <span className="w-[60px]" />
+        <span className="w-[76px] @[600px]:w-[92px]" />
       </div>
       {tables.map((t) => (
         <Row key={t.id} t={t} />
@@ -219,42 +219,46 @@ function TableList({ tables }: { tables: LobbyTable[] }) {
 function Row({ t }: { t: LobbyTable }) {
   const full = t.players >= t.maxSeats;
   const live = t.phase !== "waiting";
+  const money = `font-bold ${isFree(t) ? "text-gold" : "text-win"}`;
   return (
     <Link
       href={`/table/${t.id}`}
-      className={`${COLS} items-center px-3 sm:px-4 py-2.5 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors`}
+      className={`${COLS} items-center px-3 @[600px]:px-5 py-3 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-white truncate">{t.name}</span>
+          <span className="font-semibold text-[17px] text-white truncate">{t.name}</span>
           {live && <span className="w-1.5 h-1.5 rounded-full bg-win shrink-0" title="Hand in progress" />}
         </div>
-        <div className="text-xs text-muted truncate">
-          <span className="max-sm:hidden">{t.game === "plo" ? "Omaha" : "Hold'em"} · </span>
+        <div className="text-[13px] text-muted truncate">
+          <span className="hidden @[600px]:inline">{t.game === "plo" ? "Omaha" : "Hold'em"} · </span>
           {t.maxSeats === 2 ? "HU" : `${t.maxSeats}-max`}
-          <span className="sm:hidden">
+          <span className="@[600px]:hidden">
             {" "}
-            · <Pair t={t} a={t.sb} b={t.bb} />
+            ·{" "}
+            <span className={`text-[15px] ${money}`}>
+              <Pair t={t} a={t.sb} b={t.bb} />
+            </span>
           </span>
         </div>
       </div>
-      <div className="max-sm:hidden text-sm text-white">
+      <div className={`hidden @[600px]:block text-[15px] @[760px]:text-lg whitespace-nowrap ${money}`}>
         <Pair t={t} a={t.sb} b={t.bb} />
       </div>
-      <div className="max-sm:hidden text-sm text-[#c3c6da]">
+      <div className={`hidden @[600px]:block text-[15px] @[760px]:text-lg whitespace-nowrap ${money}`}>
         <Pair t={t} a={t.minBuyin} b={t.maxBuyin} sep="–" />
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex gap-1 max-[380px]:hidden">
+        <div className="flex gap-1 @[760px]:gap-1.5 max-[400px]:hidden">
           {t.seats.map((s, i) => (
-            <span key={i} title={s?.username} className={`w-2 h-2 rounded-full ${s ? "bg-win" : "bg-white/12"}`} />
+            <span key={i} title={s?.username} className={`w-2.5 h-2.5 @[760px]:w-3 @[760px]:h-3 rounded-full ${s ? "bg-win" : "bg-white/12"}`} />
           ))}
         </div>
-        <span className="text-xs text-muted tabular-nums">
+        <span className={`text-[15px] @[760px]:text-base font-semibold tabular-nums ${t.players ? "text-white" : "text-muted"}`}>
           {t.players}/{t.maxSeats}
         </span>
       </div>
-      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-1 !px-0 w-[60px] text-sm`}>{full ? "Watch" : "Join"}</span>
+      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-2 !px-0 w-[76px] @[600px]:w-[92px] text-base`}>{full ? "Watch" : "Join"}</span>
     </Link>
   );
 }
@@ -329,13 +333,13 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
     <section className="panel p-3 flex flex-col gap-2.5 min-w-0">
       <div className="flex items-center gap-1.5 text-sm font-semibold">
         <IconLock size={15} className="text-muted" /> Private tables
-        <span className="text-muted font-normal text-xs ml-1 max-lg:hidden">Play with friends by link or code</span>
+        <span className="text-muted font-normal text-xs ml-1 max-xl:hidden">Play with friends by link or code</span>
       </div>
-      <div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
         <button className="btn btn-violet shrink-0" onClick={onCreate}>
           <IconPlus size={16} stroke={2.4} /> Create table
         </button>
-        <form onSubmit={join} className="flex gap-2 flex-1">
+        <form onSubmit={join} className="flex gap-2 min-w-0 sm:flex-[1_1_200px]">
           <input
             className="input flex-1 min-w-0 uppercase tracking-[.2em] font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:font-normal"
             placeholder="Enter a code"
