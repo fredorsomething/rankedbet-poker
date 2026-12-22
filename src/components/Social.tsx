@@ -27,7 +27,10 @@ export function useSocial() {
     },
     [api, sign, refresh],
   );
-  const rep = useCallback((to: string) => api<{ to: string; rep: number }>("/api/rep", { method: "POST", json: { to } }), [api]);
+  const rep = useCallback(
+    (to: string, value: -1 | 0 | 1) => api<{ to: string; rep: number; vote: number }>("/api/rep", { method: "POST", json: { to, value } }),
+    [api],
+  );
   return { tip, rep };
 }
 
@@ -68,7 +71,7 @@ export function TipModal({
 
   return (
     <Modal open={!!to} onClose={busy ? undefined : onClose} title={`Tip ${to ?? ""}`}>
-      <p className="text-muted text-sm mb-4">USDC goes straight from your wallet to theirs, and we pay the network fee. Everyone in chat sees the tip.</p>
+      <p className="text-muted text-sm mb-4">Sent from your wallet to theirs. Shown in chat.</p>
       <div className="grid grid-cols-4 gap-2 mb-3">
         {PRESETS.map((p) => (
           <button

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Lilita_One, Rubik } from "next/font/google";
+import { Rubik } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 
-const lilita = Lilita_One({ weight: "400", subsets: ["latin"], variable: "--font-lilita" });
 const rubik = Rubik({ subsets: ["latin"], variable: "--font-rubik" });
 
 export const metadata: Metadata = {
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${lilita.variable} ${rubik.variable}`}>
+    <html lang="en" className={rubik.variable}>
       <body className="antialiased">
         <Providers>
           <Shell>{children}</Shell>

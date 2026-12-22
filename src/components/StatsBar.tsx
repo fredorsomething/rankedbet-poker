@@ -34,13 +34,12 @@ export default function StatsBar() {
       style={{ height: STATS_BAR_H }}
       className="border-b border-line bg-[#08090f] text-[12.5px] text-muted flex items-center gap-4 sm:gap-6 px-3 sm:px-5 overflow-hidden"
     >
-      <span className="font-display text-[12px] text-[#c9cbe0] bg-panel2 border border-line rounded px-1.5 leading-[18px]">24H</span>
       <span className={item}>
         <span className="w-2 h-2 rounded-full bg-win shadow-[0_0_6px_#22c55e]" />
         <b className="text-[#c9cbe0] font-semibold">{s ? s.online.toLocaleString() : "…"}</b> online
       </span>
       <span className={item}>
-        Hands <b className="text-[#c9cbe0] font-semibold">{s ? s.hands24h.toLocaleString() : "…"}</b>
+        Hands 24h <b className="text-[#c9cbe0] font-semibold">{s ? s.hands24h.toLocaleString() : "…"}</b>
       </span>
       <span className={`${item} max-sm:hidden`}>
         Biggest pot <b className="text-gold font-semibold">{s ? fmtUsd(s.biggestPot24h) : "…"}</b>
@@ -53,12 +52,12 @@ export default function StatsBar() {
           <IconTrendingUp size={14} stroke={2.2} className="text-win" /> Earn <b className="text-win font-semibold">{(s.earnApy * 100).toFixed(2)}% APY</b>
         </Link>
       ) : null}
-      <div className="ml-auto flex items-center gap-4 sm:gap-5 tracking-wide uppercase text-[11.5px]">
+      <div className="ml-auto flex items-center gap-4 sm:gap-5 text-[12px]">
         <Link href="/privacy" className="hover:text-white max-sm:hidden">
-          Privacy Policy
+          Privacy
         </Link>
         <Link href="/terms" className="hover:text-white max-sm:hidden">
-          Terms &amp; Conditions
+          Terms
         </Link>
         {(SITE.socials.x || SITE.socials.discord) && <span className="w-px h-3.5 bg-line max-sm:hidden" />}
         {SITE.socials.x && (

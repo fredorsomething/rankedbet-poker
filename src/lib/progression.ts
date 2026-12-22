@@ -45,7 +45,7 @@ export type BadgeDef = { key: string; name: string; icon: string; desc: string; 
 export const BADGES: Record<string, BadgeDef> = {
   og: { key: "og", name: "OG", icon: "crown", desc: "One of the first 100 players", color: "#facc15" },
   first_blood: { key: "first_blood", name: "First Blood", icon: "droplet", desc: "Won your first hand", color: "#f87171" },
-  high_roller: { key: "high_roller", name: "High Roller", icon: "diamond", desc: "Sat at the High Roller Suite", color: "#22d3ee" },
+  high_roller: { key: "high_roller", name: "High Roller", icon: "diamond", desc: "Played at NL200", color: "#22d3ee" },
   whale: { key: "whale", name: "Whale", icon: "moneybag", desc: "Won a single pot of $100+", color: "#60a5fa" },
   quads: { key: "quads", name: "Quads", icon: "dice", desc: "Won with four of a kind", color: "#c084fc" },
   straight_flush: { key: "straight_flush", name: "Straight Flush", icon: "bolt", desc: "Won with a straight flush", color: "#facc15" },

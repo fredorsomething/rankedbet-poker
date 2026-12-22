@@ -73,13 +73,11 @@ export default function PlayerHistory({ username }: { username: string }) {
       <div className="panel p-5">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
           <div>
-            <div className="font-display text-xl">Profit &amp; loss</div>
+            <div className="font-display text-base">Profit &amp; loss</div>
             <div className="text-xs text-muted">
-              Running total of hand results
               {pts.length > 0 && (
                 <>
-                  {" "}
-                  · {range === "all" ? "shown" : RANGES.find((r) => r.key === range)!.label.toLowerCase()}:{" "}
+                  {range === "all" ? "shown" : RANGES.find((r) => r.key === range)!.label.toLowerCase()}:{" "}
                   <span className={windowNet >= 0 ? "text-win" : "text-lose"}>{f(windowNet, true)}</span>
                 </>
               )}
@@ -131,8 +129,7 @@ export default function PlayerHistory({ username }: { username: string }) {
 
       <div className="panel p-5">
         <div className="flex flex-wrap items-end justify-between gap-x-3 mb-2">
-          <div className="font-display text-xl">Recent hands</div>
-          <div className="text-xs text-muted">Every shuffle can be checked on the fairness page</div>
+          <div className="font-display text-base">Recent hands</div>
         </div>
         {data.hands.length === 0 ? (
           <div className="text-sm text-muted py-6 text-center">No hands played yet.</div>

@@ -164,6 +164,21 @@ create table if not exists reps (
 );
 create index if not exists reps_from_idx on reps (from_id, created_at desc);
 
+-- rep: each player rates another +1 or -1, once, and can change it any time
+create table if not exists rep_votes (
+  from_id text not null references users(id),
+  to_id text not null references users(id),
+  value smallint not null check (value in (-1, 1)),
+  updated_at timestamptz not null default now(),
+  primary key (from_id, to_id)
+);
+create index if not exists rep_votes_to_idx on rep_votes (to_id);
+-- one-time carry-over of the old +1 reps
+insert into rep_votes (from_id, to_id, value)
+  select distinct from_id, to_id, 1 from reps where from_id <> to_id and not exists (select 1 from rep_votes)
+  on conflict do nothing;
+update users u set rep = s.total from (select to_id, sum(value)::int as total from rep_votes group by to_id) s where u.id = s.to_id and u.rep <> s.total;
+
 create table if not exists hands (
   id bigserial primary key,
   table_id text not null,

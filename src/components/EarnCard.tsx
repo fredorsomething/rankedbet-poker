@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { useWallet } from "./hooks";
-import { IconCheck, IconTrendingUp } from "@tabler/icons-react";
+import { IconTrendingUp } from "@tabler/icons-react";
 
 type ToastFn = (t: { msg: string; kind: "ok" | "error" }) => void;
 
@@ -51,48 +51,34 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
     });
 
   return (
-    <div className={`panel p-5 relative overflow-hidden ${on ? "border-win/50" : ""}`}>
-      <div className={`absolute inset-0 pointer-events-none bg-gradient-to-r ${on ? "from-win/15" : "from-win/5"} to-transparent`} />
-      <div className="relative flex flex-col md:flex-row md:items-center gap-4">
-        <div className="grid place-items-center w-16 h-16 rounded-2xl bg-win/15 border border-win/40 text-win shrink-0">
-          <IconTrendingUp size={34} stroke={2} />
+    <div className={`panel px-5 py-4 ${on ? "!border-win/40" : ""}`}>
+      <div className="flex items-center gap-4">
+        <div className="grid place-items-center w-10 h-10 rounded-xl bg-win/15 text-win shrink-0">
+          <IconTrendingUp size={22} stroke={2} />
         </div>
-        <div className="flex-1">
-          <div className="font-display text-2xl">
-            Earn <span className="text-win">{pct}% APY</span> on your idle balance
+        <div className="flex-1 min-w-0">
+          <div className="font-display text-base">
+            Earn <span className="text-win">{pct}% APY</span> on idle USDC
           </div>
-          <p className="text-muted text-sm mt-1 max-w-2xl">
-            Switch it on and any USDC you&apos;re not playing with is lent out on{" "}
-            <a className="text-white hover:underline" href="https://kamino.com" target="_blank" rel="noreferrer">
-              Kamino
-            </a>
-            . It stays in your own wallet, there&apos;s nothing to lock up, and buy-ins and withdrawals pull from it automatically. We pay the network fees.
-          </p>
-          {on && (
-            <div className="flex flex-wrap gap-x-6 gap-y-1 mt-3 text-sm">
-              <div>
-                <span className="text-muted">Earning </span>
-                <b className="font-display text-lg text-win">{fmtUsd(value)}</b>
-              </div>
-              <div>
-                <span className="text-muted">≈ </span>
-                <b className="text-white">{fmtUsd(Math.round(value * apy))}</b>
-                <span className="text-muted"> / year</span>
-              </div>
+          {on ? (
+            <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+              <span>
+                <b className="text-win font-medium">{fmtUsd(value)}</b> earning
+              </span>
+              <span>≈ {fmtUsd(Math.round(value * apy))}/yr</span>
               {idle >= 1_000_000 && (
                 <button
                   className="text-gold hover:underline disabled:opacity-50"
                   disabled={busy}
                   onClick={() => run(async () => void (await earn.move("deposit")))}
                 >
-                  Move idle {fmtUsd(idle)} in now
+                  Add idle {fmtUsd(idle)}
                 </button>
               )}
             </div>
+          ) : (
+            <div className="text-sm text-muted">Lent on Kamino. Stays in your wallet, no lockup. Variable rate.</div>
           )}
-          <div className="text-[11px] text-muted mt-2">
-            Variable rate, set by Kamino&apos;s USDC lending market. Lending protocols carry smart-contract risk.
-          </div>
         </div>
         <button
           type="button"
@@ -101,16 +87,9 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
           aria-label="Earn on idle balance"
           disabled={busy}
           onClick={toggle}
-          className={`relative shrink-0 w-[92px] h-[46px] rounded-full border-2 transition-colors disabled:opacity-60 ${on ? "bg-win/80 border-win" : "bg-panel2 border-line"}`}
+          className={`relative shrink-0 w-12 h-7 rounded-full transition-colors disabled:opacity-60 ${on ? "bg-win" : "bg-[#2c2f45]"}`}
         >
-          <span
-            className={`absolute top-1/2 -translate-y-1/2 w-[36px] h-[36px] rounded-full bg-white shadow-lg transition-all grid place-items-center text-sm font-bold text-win ${on ? "left-[48px]" : "left-[4px]"}`}
-          >
-            {busy ? "…" : on ? <IconCheck size={18} stroke={3} /> : null}
-          </span>
-          <span className={`absolute top-1/2 -translate-y-1/2 font-display text-sm ${on ? "left-3 text-white" : "right-3 text-muted"}`}>
-            {on ? "ON" : "OFF"}
-          </span>
+          <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
         </button>
       </div>
     </div>

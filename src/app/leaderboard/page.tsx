@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { LevelShield, PlayerName, usePoll } from "@/components/ui";
-import { IconTrophy } from "@tabler/icons-react";
 import { Avatar, Place } from "@/components/icons";
 
 type Row = {
@@ -42,11 +41,8 @@ export default function Leaderboard() {
 
   return (
     <div className="p-4 sm:p-6 max-w-[900px] mx-auto">
-      <h1 className="font-display text-4xl mb-1 flex items-center gap-3">
-        <IconTrophy size={36} stroke={1.8} className="text-gold shrink-0" /> Leaderboard
-      </h1>
-      <p className="text-muted mb-5">The best grinders on RankedBet. Ranks are earned, never bought.</p>
-      <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar">
+      <h1 className="font-display text-2xl mb-4">Leaderboard</h1>
+      <div className="flex gap-1 mb-3 overflow-x-auto no-scrollbar">
         {TABS.map((x) => (
           <button
             key={x.k}
@@ -54,7 +50,7 @@ export default function Leaderboard() {
               setTab(x.k);
               setRows(null);
             }}
-            className={`chip-btn !px-4 font-display !text-[15px] ${tab === x.k ? "!bg-gold/15 !border-gold/60 text-white" : ""}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${tab === x.k ? "bg-white/10 text-white" : "text-muted hover:text-white"}`}
           >
             {x.l}
           </button>

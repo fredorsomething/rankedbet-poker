@@ -49,8 +49,8 @@ export default function PnlChart({ points, currency = "usdc" }: { points: PnlPoi
 
   if (!points.length) {
     return (
-      <div ref={wrap} className="h-[220px] flex items-center justify-center text-muted text-sm border border-dashed border-line rounded-xl">
-        No hands yet. The P&L line starts with the first hand played.
+      <div ref={wrap} className="h-[120px] flex items-center justify-center text-muted text-sm">
+        No hands yet
       </div>
     );
   }

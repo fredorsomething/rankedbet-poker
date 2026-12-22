@@ -136,7 +136,7 @@ export function MyTablesButton() {
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 mt-1 px-2.5 py-2 rounded-lg border-t border-line text-[#c4b5fd] hover:bg-panel2 font-semibold text-sm"
           >
-            ⊞ Play them all at once (multi-table)
+            <IconLayoutGrid size={16} /> Multi-table
           </Link>
         </div>
       )}
@@ -160,7 +160,7 @@ export function TurnBanner() {
         className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-gold bg-[#2a1f00] pl-3 pr-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,.5)] whitespace-nowrap"
       >
         <span className="absolute inset-y-0 left-0 bg-gold/25 turn-flash transition-[width] duration-500 ease-linear" style={{ width: `${pct * 100}%` }} />
-        <span className="relative font-display text-gold">YOUR TURN</span>
+        <span className="relative font-display text-gold">Your turn</span>
         <span className="relative text-sm text-white">
           at <b>{t.name}</b>
           {left !== null && <span className="text-white/70"> · {left}s</span>}
@@ -179,13 +179,12 @@ export function ContinuePlaying() {
   const lastDef = !tables.length && last ? TABLES.find((t) => t.id === last) : null;
   if (!tables.length && !lastDef) return null;
   return (
-    <section className="mb-6">
-      <div className="flex items-center gap-3 mb-3">
-        <h2 className="font-display text-2xl">{tables.length ? "Continue playing" : "Back to your table"}</h2>
+    <section className="mb-5">
+      <div className="flex items-center gap-3 mb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Your tables</h2>
         {tables.length >= 2 && (
-          <Link href="/multi" className="ml-auto text-sm font-semibold text-[#c4b5fd] hover:underline">
-            <IconLayoutGrid size={15} className="inline align-[-2px] mr-1" />
-            Play all {tables.length} at once <IconArrowRight size={15} className="inline align-[-2px]" />
+          <Link href="/multi" className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-[#c4b5fd] hover:underline">
+            <IconLayoutGrid size={15} /> Play all {tables.length}
           </Link>
         )}
       </div>
@@ -212,7 +211,7 @@ export function ContinuePlaying() {
           <Link href={`/table/${lastDef.id}`} className="panel flex items-center gap-3 px-4 py-3 hover:border-[#3a3f58]">
             <div>
               <div className="font-display text-lg leading-tight">{lastDef.name}</div>
-              <div className="text-xs text-muted">The table you were just at</div>
+              <div className="text-xs text-muted">Last played</div>
             </div>
             <span className="ml-auto btn btn-green !py-1.5 text-sm">
               <IconArrowBackUp size={16} stroke={2.4} /> Rejoin

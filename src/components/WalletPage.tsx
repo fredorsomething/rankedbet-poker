@@ -40,7 +40,7 @@ export default function WalletPage() {
     return (
       <div className="p-10 text-center">
         <div className="font-display text-3xl mb-3">Your wallet</div>
-        <p className="text-muted mb-5">Sign in to get a Solana wallet in seconds. Nobody else holds your keys, including us.</p>
+        <p className="text-muted mb-5">Sign in to get your wallet.</p>
         <button className="btn btn-violet text-lg" onClick={login}>
           Sign in
         </button>
@@ -77,109 +77,118 @@ export default function WalletPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-[1100px] mx-auto space-y-5">
-      <div className="grid md:grid-cols-3 gap-4">
-        <div className="panel p-5 md:col-span-2 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#2775ca]/20 to-transparent pointer-events-none" />
-          <div className="relative">
-            <div className="text-muted text-sm font-semibold">WALLET BALANCE</div>
-            <div className="font-display text-5xl mt-1">{info ? <Usdc v={total} className="gap-2.5" /> : "…"}</div>
-            <div className="text-muted text-sm mt-1">
-              USDC on Solana · held in your own embedded wallet
-              {saved > 0 && info && (
-                <>
-                  {" "}
-                  · <span className="text-white">{fmtUsd(info.usdc)}</span> idle + <span className="text-win">{fmtUsd(saved)}</span> earning
-                </>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-5">
-              <button
-                className="btn btn-green text-lg"
-                disabled={!deposit.ready}
-                onClick={() => {
-                  try {
-                    deposit.open();
-                  } catch (e) {
-                    setToast({ msg: (e as Error).message, kind: "error" });
-                  }
-                }}
-              >
-                <IconPlus size={18} stroke={2.6} /> Deposit
-              </button>
-              <button
-                className="btn btn-dark"
-                disabled={!wallet}
-                onClick={() => {
-                  if (!wallet) return;
-                  void navigator.clipboard.writeText(wallet);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
-                {copied ? "Copied" : "Copy deposit address"}
-              </button>
-              <button className="btn btn-ghost" disabled={!wallet} onClick={() => wallet && exportWallet({ address: wallet }).catch(() => {})}>
-                <IconKey size={18} /> Export private key
-              </button>
-            </div>
+    <div className="p-4 sm:p-6 max-w-[900px] mx-auto space-y-4">
+      <div className="panel p-5">
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex-1 min-w-[200px]">
+            <div className="text-xs text-muted font-medium uppercase tracking-wide">Balance</div>
+            <div className="font-display text-4xl mt-1">{info ? <Usdc v={total} className="gap-2" /> : "…"}</div>
+            {(saved > 0 || chips > 0) && info && (
+              <div className="text-muted text-sm mt-1">
+                {saved > 0 && (
+                  <>
+                    <span className="text-win">{fmtUsd(saved)}</span> earning
+                  </>
+                )}
+                {saved > 0 && chips > 0 && " · "}
+                {chips > 0 && (
+                  <>
+                    <span className="text-gold">{fmtUsd(chips)}</span> at tables
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <button
+              className="btn btn-green"
+              disabled={!deposit.ready}
+              onClick={() => {
+                try {
+                  deposit.open();
+                } catch (e) {
+                  setToast({ msg: (e as Error).message, kind: "error" });
+                }
+              }}
+            >
+              <IconPlus size={17} stroke={2.6} /> Deposit
+            </button>
+            <button
+              className="btn btn-dark"
+              disabled={!wallet}
+              onClick={() => wallet && exportWallet({ address: wallet }).catch(() => {})}
+              title="Export private key"
+            >
+              <IconKey size={17} />
+              <span className="max-sm:hidden">Export key</span>
+            </button>
           </div>
         </div>
-        <div className="panel p-5">
-          <div className="text-muted text-sm font-semibold">CHIPS AT TABLES</div>
-          <div className="font-display text-4xl mt-1 text-gold">{fmtUsd(chips)}</div>
-          <div className="mt-3 space-y-1.5 text-sm">
-            {atTables.length === 0 && <div className="text-muted">Not seated anywhere.</div>}
+        {atTables.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-line space-y-1 text-sm">
             {atTables.map((t) => (
-              <a key={t.tableId} href={`/table/${t.tableId}`} className="flex justify-between hover:text-gold">
+              <a key={t.tableId} href={`/table/${t.tableId}`} className="flex justify-between text-[#c3c6da] hover:text-white">
                 <span>{t.name}</span>
-                <span className="font-semibold">{fmtUsd(t.stack + t.inPot)}</span>
+                <span className="font-medium">{fmtUsd(t.stack + t.inPot)}</span>
               </a>
             ))}
           </div>
-          <div className="text-xs text-muted mt-3">Chips go back to your wallet the moment you leave a table.</div>
-        </div>
+        )}
       </div>
 
       <EarnCard onToast={setToast} />
 
       <div className="grid md:grid-cols-2 gap-4">
         <div className="panel p-5">
-          <div className="font-display text-xl mb-1">Deposit</div>
-          <p className="text-muted text-sm mb-3">
-            Hit <b className="text-white">Deposit</b> to pay with a card, Apple Pay, an exchange, or almost any token on any chain: it arrives as{" "}
-            <b className="text-white">USDC on Solana</b> in your own wallet. Already have Solana USDC? Send it straight to your address below. You never need
-            SOL: we cover the network fees.
-          </p>
-          <div className="bg-black/30 border border-line rounded-xl p-3 font-mono text-sm break-all">{wallet ?? "Creating your wallet…"}</div>
-          {wallet && (
-            <a className="text-xs text-gold hover:underline mt-2 inline-block" href={EXPLORER_ADDR(wallet)} target="_blank" rel="noreferrer">
-              View on Solscan <IconExternalLink size={13} className="inline align-[-2px]" />
-            </a>
-          )}
+          <div className="font-display text-base mb-2">Your Solana address</div>
+          <div className="flex gap-2">
+            <div className="flex-1 min-w-0 bg-black/30 border border-line rounded-lg px-3 py-2 font-mono text-[13px] break-all">
+              {wallet ?? "Creating your wallet…"}
+            </div>
+            <button
+              type="button"
+              className="icon-btn !h-auto !min-w-10"
+              disabled={!wallet}
+              title="Copy address"
+              onClick={() => {
+                if (!wallet) return;
+                void navigator.clipboard.writeText(wallet);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? <IconCheck size={17} /> : <IconCopy size={17} />}
+            </button>
+          </div>
+          <div className="flex items-center justify-between mt-2 text-xs text-muted">
+            <span>Send USDC on Solana only</span>
+            {wallet && (
+              <a className="inline-flex items-center gap-1 hover:text-white" href={EXPLORER_ADDR(wallet)} target="_blank" rel="noreferrer">
+                Solscan <IconExternalLink size={12} />
+              </a>
+            )}
+          </div>
         </div>
-        <form onSubmit={withdraw} className="panel p-5 space-y-3">
-          <div className="font-display text-xl">Withdraw</div>
-          <p className="text-muted text-sm">Send USDC anywhere, e.g. your exchange deposit address (Solana network) to cash out to fiat. No fee.</p>
-          <input className="input font-mono text-sm" placeholder="Destination Solana address" value={dest} onChange={(e) => setDest(e.target.value)} />
+        <form onSubmit={withdraw} className="panel p-5 space-y-2.5">
+          <div className="font-display text-base">Withdraw</div>
+          <input className="input font-mono text-sm" placeholder="Solana address" value={dest} onChange={(e) => setDest(e.target.value)} />
           <div className="flex gap-2">
             <div className="relative flex-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted">$</span>
               <input className="input !pl-6" placeholder="0.00" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <button type="button" className="chip-btn" onClick={() => info && setAmount((Math.floor(total / 1e4) / 100).toFixed(2))}>
-              MAX
+              Max
+            </button>
+            <button className="btn btn-violet" disabled={busy || !dest || !amount}>
+              {busy ? "Sending…" : "Send"}
             </button>
           </div>
-          <button className="btn btn-violet w-full" disabled={busy || !dest || !amount}>
-            {busy ? "Sending…" : "Withdraw USDC"}
-          </button>
         </form>
       </div>
 
       <div className="panel p-5">
-        <div className="font-display text-xl mb-3">Activity</div>
+        <div className="font-display text-base mb-2">Activity</div>
         <div className="divide-y divide-line text-sm">
           {[
             ...(info?.deposits ?? []).map((d) => ({

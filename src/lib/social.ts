@@ -9,7 +9,6 @@ type Profile = UserRow & { username: string; wallet: string };
 export const TIP_MIN = 100_000; // $0.10
 export const TIP_MAX = 1_000_000_000; // $1,000
 const TIPS_PER_HOUR = 20;
-const REPS_PER_DAY = 10;
 
 async function findPlayer(username: string) {
   const sql = await db();
@@ -108,21 +107,19 @@ export async function reconcileTips() {
 
 /* ================================= REP ================================= */
 
-export async function giveRep(u: Profile, toUsername: string) {
+/** Rate a player +1 or -1, or 0 to take your rating back. One rating per pair; changing it replaces the old one. */
+export async function setRep(u: Profile, toUsername: string, value: number) {
+  if (value !== 1 && value !== -1 && value !== 0) throw bad("Rating must be +1 or -1");
   const to = await findPlayer(toUsername);
-  if (to.id === u.id) throw bad("You can't rep yourself");
+  if (to.id === u.id) throw bad("You can't rate yourself");
   const sql = await db();
   return sql.begin(async (tx) => {
-    // serialize a giver's reps so the limits can't be raced
-    await tx`select id from users where id = ${u.id} for update`;
-    const [again] = await tx`select 1 from reps where from_id = ${u.id} and to_id = ${to.id} and created_at > now() - interval '24 hours'`;
-    if (again) throw bad(`You already repped ${to.username} today`);
-    const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from reps where from_id = ${u.id} and created_at > now() - interval '24 hours'`;
-    if (n >= REPS_PER_DAY) throw bad(`You can give ${REPS_PER_DAY} rep a day. Come back tomorrow.`);
-    await tx`insert into reps (from_id, to_id) values (${u.id}, ${to.id})`;
-    const [r] = await tx<{ rep: number }[]>`update users set rep = rep + 1 where id = ${to.id} returning rep`;
-    await tx`insert into chat (user_id, body, kind, meta)
-      values (${u.id}, ${`gave +1 rep to ${to.username}`}, 'rep', ${tx.json({ to: to.username, rep: r.rep })})`;
-    return { to: to.username, rep: r.rep };
+    if (value === 0) await tx`delete from rep_votes where from_id = ${u.id} and to_id = ${to.id}`;
+    else
+      await tx`insert into rep_votes (from_id, to_id, value) values (${u.id}, ${to.id}, ${value})
+        on conflict (from_id, to_id) do update set value = excluded.value, updated_at = now()`;
+    const [r] = await tx<{ rep: number }[]>`update users set rep = coalesce((select sum(value)::int from rep_votes where to_id = ${to.id}), 0)
+      where id = ${to.id} returning rep`;
+    return { to: to.username, rep: r.rep, vote: value };
   });
 }

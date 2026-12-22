@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { LevelShield, PlayerName } from "./ui";
-import { IconArrowRight, IconChartLine, IconSearch, IconStarFilled, IconUsers } from "@tabler/icons-react";
+import { IconArrowRight, IconChartLine, IconSearch } from "@tabler/icons-react";
 import { Avatar, Place } from "./icons";
 
 type Row = {
@@ -80,11 +80,8 @@ export default function Players() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-[1300px] mx-auto">
-      <h1 className="font-display text-4xl mb-1 flex items-center gap-3">
-        <IconUsers size={36} stroke={1.8} className="text-violet shrink-0" /> Players
-      </h1>
-      <p className="text-muted mb-5">Everyone at RankedBet, A to Z. Search for anyone by name.</p>
+    <div className="p-4 sm:p-6 max-w-[1100px] mx-auto">
+      <h1 className="font-display text-2xl mb-4">Players</h1>
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
         {/* directory */}
@@ -92,7 +89,7 @@ export default function Players() {
           <div className="relative mb-3">
             <IconSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
-              className="input !pl-10 !py-3 text-base"
+              className="input !pl-10"
               placeholder="Search players…"
               value={q}
               onChange={(e) => {
@@ -110,8 +107,8 @@ export default function Players() {
                   setLetter(l);
                   setRows(null);
                 }}
-                className={`min-w-8 h-8 px-2 rounded-lg text-sm font-display uppercase border ${
-                  letter === l ? "bg-gold/15 border-gold/60 text-white" : "bg-panel2 border-line text-muted hover:text-white"
+                className={`min-w-7 h-7 px-1.5 rounded-md text-[13px] font-medium uppercase ${
+                  letter === l ? "bg-white/10 text-white" : "text-muted hover:text-white"
                 }`}
               >
                 {l === "all" ? "All" : l}
@@ -138,7 +135,8 @@ export default function Players() {
                     <div className="flex-1 min-w-0">
                       <PlayerName username={r.username} level={r.level} owner={r.owner} badges={r.badges} />
                       <div className="text-xs text-muted">
-                        {r.handsPlayed.toLocaleString()} hands · <IconStarFilled size={11} className="inline align-[-1px] text-[#c4b5fd]" /> {r.rep} · joined{" "}
+                        {r.handsPlayed.toLocaleString()} hands ·{" "}
+                        <span className={r.rep > 0 ? "text-win" : r.rep < 0 ? "text-red-400" : ""}>{r.rep > 0 ? `+${r.rep}` : r.rep} rep</span> · joined{" "}
                         {new Date(r.joined).toLocaleDateString()}
                       </div>
                     </div>
@@ -164,10 +162,10 @@ export default function Players() {
         {/* P&L leaderboard */}
         <div className="panel lg:sticky lg:top-[110px]">
           <div className="px-4 pt-4 pb-2">
-            <div className="font-display text-xl flex items-center gap-2">
-              <IconChartLine size={22} className="text-win" /> P&amp;L leaderboard
+            <div className="font-display text-base flex items-center gap-2">
+              <IconChartLine size={18} className="text-win" /> Top P&amp;L
             </div>
-            <div className="text-xs text-muted">All-time profit at USDC tables. Free chips don&apos;t count.</div>
+            <div className="text-xs text-muted">All-time, USDC tables</div>
           </div>
           <div className="divide-y divide-line">
             {top?.map((r, i) => (

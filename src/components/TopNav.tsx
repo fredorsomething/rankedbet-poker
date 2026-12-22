@@ -39,6 +39,20 @@ const NAV = [
 
 const item = "flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-panel2";
 
+export function Logo({ size = "md", hideWordmarkOnPhone = false }: { size?: "sm" | "md"; hideWordmarkOnPhone?: boolean }) {
+  const sm = size === "sm";
+  return (
+    <Link href="/" className="flex items-center gap-2 shrink-0">
+      <span className={`grid place-items-center rounded-lg bg-gold text-[#1a1204] ${sm ? "w-7 h-7" : "w-8 h-8"}`}>
+        <IconSpadeFilled size={sm ? 16 : 19} />
+      </span>
+      <span className={`${hideWordmarkOnPhone ? "max-[480px]:hidden" : ""} font-bold tracking-tight text-white ${sm ? "text-lg" : "text-xl"}`}>
+        Ranked<span className="text-gold">Bet</span>
+      </span>
+    </Link>
+  );
+}
+
 export default function TopNav() {
   const { ready, authenticated, me, login, logout } = useApp();
   const { info } = useWallet();
@@ -50,29 +64,20 @@ export default function TopNav() {
 
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
-      <Link href="/" className="flex items-center gap-2 shrink-0">
-        <span className="grid place-items-center w-9 h-9 rounded-xl bg-gold text-[#1a1204] shadow-[0_2px_0_#9a6c00]">
-          <IconSpadeFilled size={22} />
-        </span>
-        <span
-          className={`${authenticated ? "max-[480px]:hidden" : ""} font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]`}
-        >
-          RANKED<span className="text-gold">BET</span>
-        </span>
-      </Link>
-      <nav className="hidden md:flex items-center gap-1.5 ml-4">
+      <Logo hideWordmarkOnPhone={authenticated} />
+      <nav className="hidden md:flex items-center gap-1 ml-5">
         {NAV.map((n) => {
           const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
           return (
             <Link
               key={n.href}
               href={n.href}
-              className={`relative flex items-center font-display text-[15px] px-3.5 py-2 rounded-xl border ${active ? "border-gold/70 bg-gold/10 text-white" : "border-transparent bg-panel2 text-[#c9cbe0] hover:text-white"}`}
+              className={`relative flex items-center text-sm font-medium px-3 py-2 rounded-lg ${active ? "bg-white/[.08] text-white" : "text-[#a9adc6] hover:text-white"}`}
               title={n.label}
             >
-              <n.icon size={19} stroke={1.8} className="xl:mr-1.5" />
-              <span className="hidden xl:inline">{n.label}</span>
-              {n.href === "/rewards" && canClaim && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
+              <n.icon size={18} stroke={1.8} className="lg:mr-1.5" />
+              <span className="hidden lg:inline">{n.label}</span>
+              {n.href === "/rewards" && canClaim && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" />}
             </Link>
           );
         })}
@@ -82,7 +87,7 @@ export default function TopNav() {
           type="button"
           onClick={openSettings}
           title="Settings"
-          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-xl bg-panel2 border border-line hover:border-[#3a3f58] text-[#c9cbe0] hover:text-white"
+          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-lg bg-panel2 border border-line hover:border-[#3a3f58] text-[#c9cbe0] hover:text-white"
         >
           <IconSettings size={19} stroke={1.8} />
         </button>
@@ -92,18 +97,18 @@ export default function TopNav() {
             <Link
               href="/rewards"
               title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables"}
-              className="relative hidden sm:flex items-center gap-1.5 bg-panel2 border border-line rounded-xl px-3 py-1.5 hover:border-violet/60"
+              className="relative hidden sm:flex items-center gap-1.5 bg-panel2 border border-line rounded-lg px-3 py-1.5 hover:border-violet/60"
             >
               <ChipIcon className="text-lg" />
-              <span className="font-display text-lg text-white">{fmtChips(me.playChips)}</span>
+              <span className="text-[15px] font-semibold text-white">{fmtChips(me.playChips)}</span>
               {me.chipsClaimable && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
             </Link>
             <Link
               href="/wallet"
-              className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-2 sm:px-3 py-1.5 hover:border-violet/60"
+              className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-lg px-2 sm:px-3 py-1.5 hover:border-violet/60"
             >
               <UsdcIcon className="text-lg" />
-              <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
+              <span className="text-[15px] font-semibold text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
                 <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-win -ml-1">
                   <IconTrendingUp size={15} stroke={2.2} />
@@ -123,7 +128,7 @@ export default function TopNav() {
             <div className="relative">
               <button
                 onClick={() => setMenu((v) => !v)}
-                className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-1.5 sm:px-2 py-1.5"
+                className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-lg px-1.5 sm:px-2 py-1.5"
               >
                 <Avatar a={me.avatar} size={22} />
                 <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />

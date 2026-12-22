@@ -74,18 +74,13 @@ export default function Fairness() {
   const solvent = res ? res.usdc >= res.liabilities : null;
 
   return (
-    <div className="p-4 sm:p-6 max-w-[1000px] mx-auto space-y-5">
-      <div>
-        <h1 className="font-display text-4xl flex items-center gap-3">
-          <IconShieldCheck size={36} stroke={1.8} className="text-win shrink-0" /> Provably fair &amp; fully backed
-        </h1>
-        <p className="text-muted">
-          Every deck is committed before the hand and revealed after. Every chip at every table is backed 1:1 by USDC in an on-chain escrow you can inspect.
-        </p>
-      </div>
+    <div className="p-4 sm:p-6 max-w-[900px] mx-auto space-y-4">
+      <h1 className="font-display text-2xl flex items-center gap-2">
+        <IconShieldCheck size={26} stroke={1.8} className="text-win shrink-0" /> Fairness
+      </h1>
 
       <div className="panel p-5">
-        <div className="font-display text-xl mb-3">Proof of reserves</div>
+        <div className="font-display text-base mb-3">Reserves</div>
         {res ? (
           <div className="grid sm:grid-cols-4 gap-3">
             <Box label="Escrow USDC" value={fmtUsd(res.usdc)} />
@@ -105,21 +100,17 @@ export default function Fairness() {
         )}
       </div>
 
-      <div className="panel p-5 text-sm text-[#c4c7dc] space-y-2">
-        <div className="font-display text-xl text-white">How it works</div>
+      <div className="panel p-5 text-sm text-[#c4c7dc]">
+        <div className="font-display text-base text-white mb-1.5">Shuffle</div>
         <p>
-          1. Before each hand the server picks a random 256-bit <b>seed</b> and shows you <code className="text-gold">sha256(seed)</code> at the table.
+          Each deck comes from a random seed. <code className="text-gold">sha256(seed)</code> is shown before the hand and the seed after it. The deck is a
+          Fisher–Yates shuffle where number <i>j</i> is the first 6 bytes of <code className="text-gold">sha256(seed + &quot;:&quot; + j)</code>.
         </p>
-        <p>
-          2. The deck is derived from the seed with a Fisher–Yates shuffle, where random number <i>j</i> is the first 6 bytes of{" "}
-          <code className="text-gold">sha256(seed + &quot;:&quot; + j)</code>.
-        </p>
-        <p>3. After the hand the seed is revealed. Hash it yourself: if it matches the commitment, the deck could not have been changed mid-hand.</p>
       </div>
 
       <div className="panel p-5">
         <div className="flex flex-wrap items-center gap-3 mb-3">
-          <div className="font-display text-xl">Recent hands</div>
+          <div className="font-display text-base">Recent hands</div>
           <select
             className="input !w-auto !py-1.5 ml-auto"
             value={table}
@@ -182,9 +173,9 @@ export default function Fairness() {
 
 function Box({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-black/30 border border-line rounded-xl px-4 py-3">
-      <div className={`font-display text-xl ${color}`}>{value}</div>
-      <div className="text-xs text-muted font-semibold uppercase">{label}</div>
+    <div className="bg-black/20 rounded-lg px-3 py-2.5">
+      <div className={`font-semibold text-lg ${color}`}>{value}</div>
+      <div className="text-[11px] text-muted uppercase tracking-wide">{label}</div>
     </div>
   );
 }

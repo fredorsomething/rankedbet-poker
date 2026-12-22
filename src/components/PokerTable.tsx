@@ -1042,7 +1042,7 @@ function BuyInModal({
         </div>
         {enough ? (
           <>
-            <div className="text-center font-display text-5xl text-gold">
+            <div className="text-center font-display text-4xl text-gold">
               <Money v={v} />
             </div>
             <input
@@ -1062,17 +1062,8 @@ function BuyInModal({
                 Max <Money v={max} /> · {Math.floor(max / def.bb)} BB
               </span>
             </div>
-            {free ? (
-              <p className="text-xs text-muted">
-                Free chips come off your chip balance and go back to it when you leave. They have no cash value and can&apos;t be withdrawn.
-              </p>
-            ) : (
-              <p className="text-xs text-muted">
-                Your USDC moves from your wallet into the table escrow. When you leave, your whole stack is sent straight back to your wallet. Network fees are
-                paid by the house.
-              </p>
-            )}
-            <button className="btn btn-green w-full text-xl" disabled={busy} onClick={() => onConfirm(v)}>
+            <p className="text-xs text-muted">{free ? "Play chips, no cash value." : "Your stack goes back to your wallet when you leave."}</p>
+            <button className="btn btn-green w-full text-lg" disabled={busy} onClick={() => onConfirm(v)}>
               {busy ? (
                 "Confirming…"
               ) : (

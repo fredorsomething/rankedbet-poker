@@ -31,7 +31,7 @@ export default function UsernameModal() {
   return (
     <Modal open={open} title="Welcome to the table">
       <form onSubmit={save} className="space-y-4">
-        <p className="text-muted text-sm">Pick a name and an avatar. Your name is permanent and shows in chat, at tables and on leaderboards.</p>
+        <p className="text-muted text-sm">Pick a name and an avatar. Names can&apos;t be changed later.</p>
         <input className="input" placeholder="username" value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoFocus />
         <div className="grid grid-cols-8 gap-2">
           {AVATARS.map((a) => (

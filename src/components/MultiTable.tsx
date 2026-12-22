@@ -151,11 +151,8 @@ export default function MultiTable() {
 
       {defs.length === 0 ? (
         <div className="flex-1 grid place-items-center p-4">
-          <div className="panel p-8 sm:p-10 text-center max-w-lg">
-            <div className="font-display text-2xl mb-2">Play several tables at once</div>
-            <p className="text-muted mb-5">
-              Every table you sit at shows up here. Add tables to watch or join, then flick between them or see them all in a grid.
-            </p>
+          <div className="panel p-8 text-center max-w-sm">
+            <div className="font-display text-xl mb-4">No tables yet</div>
             <div className="flex flex-wrap justify-center gap-2">
               <button className="btn btn-green text-lg" onClick={() => setAdding(true)}>
                 <IconPlus size={18} stroke={2.6} /> Add tables
@@ -287,7 +284,7 @@ function AddTables({
   ];
   return (
     <Modal open={open} onClose={onClose} title="Add tables" wide>
-      <p className="text-sm text-muted -mt-2 mb-3">Pick the tables you want on screen. Tables you&apos;re seated at are always included.</p>
+      <p className="text-sm text-muted -mt-2 mb-3">Tables you&apos;re seated at are always shown.</p>
       <div className="space-y-4">
         {groups.map(([label, list]) => (
           <div key={label}>
