@@ -8,15 +8,23 @@ export const metadata = pageMeta("Terms", "Terms for playing on rankedbet.com.")
 const Mail = () => <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 
 export default function TermsPage() {
-  const op = SITE.operator;
+  // with no registered entity configured, the site name stands in, so don't repeat it
+  const named = SITE.operator !== SITE.name;
   return (
     <LegalPage title="Terms & Conditions" updated={SITE.termsUpdated}>
       <p>
-        {SITE.domain} (the <strong>&ldquo;Site&rdquo;</strong>) is owned and operated by {op}
-        {SITE.address ? `, ${SITE.address}` : ""} (<strong>&ldquo;RankedBet,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo;</strong> or{" "}
-        <strong>&ldquo;our&rdquo;</strong>). These Terms and Conditions (the <strong>&ldquo;Terms&rdquo;</strong>) govern your access to and use of the Site and
-        every game, feature and service we make available through it (together, the <strong>&ldquo;Services&rdquo;</strong>). &ldquo;You&rdquo; and
-        &ldquo;user&rdquo; mean any person who accesses or uses the Services.
+        {SITE.domain} (the <strong>&ldquo;Site&rdquo;</strong>){" "}
+        {named ? (
+          <>
+            is owned and operated by {SITE.operator}
+            {SITE.address ? `, ${SITE.address}` : ""}
+          </>
+        ) : (
+          <>is run by its operator{SITE.address ? `, ${SITE.address},` : ""}</>
+        )}{" "}
+        (<strong>&ldquo;rankedbet.com,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo;</strong> or <strong>&ldquo;our&rdquo;</strong>). These Terms and Conditions
+        (the <strong>&ldquo;Terms&rdquo;</strong>) govern your access to and use of the Site and every game, feature and service we make available through it
+        (together, the <strong>&ldquo;Services&rdquo;</strong>). &ldquo;You&rdquo; and &ldquo;user&rdquo; mean any person who accesses or uses the Services.
       </p>
       <p>
         By creating an account, connecting a wallet, or otherwise using the Services, you agree to be bound by these Terms and by our{" "}
@@ -29,8 +37,9 @@ export default function TermsPage() {
 
       <h2>1. About the Services</h2>
       <p>
-        RankedBet is a peer-to-peer poker room. Players play No-Limit Texas Hold&apos;em against each other using USDC on the Solana blockchain. We never play
-        against you, we take <strong>no rake</strong> from pots, and we do not offer house-banked casino games.
+        rankedbet.com is a peer-to-peer poker room. Players play No-Limit Texas Hold&apos;em and Pot-Limit Omaha against each other using USDC on the Solana
+        blockchain, or using free chips with no cash value. We never play against you, we take <strong>no rake</strong> from pots, and we do not offer
+        house-banked casino games.
       </p>
       <p>
         Your balance is held in a self-custodial embedded wallet that belongs to you (see section 5). USDC only leaves your wallet when you sit down at a table,
@@ -129,8 +138,8 @@ export default function TermsPage() {
       <h2>7. Playing at the tables</h2>
       <ul>
         <li>
-          <strong>Buy-in.</strong> When you sit down, the USDC for your buy-in moves from your wallet into the table escrow wallet controlled by RankedBet, and
-          you receive table chips worth exactly the same amount, shown in US dollars. Buy-ins must be within the table&apos;s minimum and maximum.
+          <strong>Buy-in.</strong> When you sit down, the USDC for your buy-in moves from your wallet into the table escrow wallet controlled by rankedbet.com,
+          and you receive table chips worth exactly the same amount, shown in US dollars. Buy-ins must be within the table&apos;s minimum and maximum.
         </li>
         <li>
           <strong>Cash-out.</strong> When you leave a table, or are removed from it, your remaining stack is sent back to your wallet automatically. Cash-outs
@@ -139,8 +148,9 @@ export default function TermsPage() {
         <li>
           <strong>Table rules.</strong> Each player has a limited time to act. If it runs out, you check where possible and otherwise fold, and repeated
           timeouts sit you out. Players who disconnect, or sit out for an extended period (currently around five minutes), may be removed from the table and
-          cashed out. Standard No-Limit Texas Hold&apos;em rules apply, including side pots for all-in players. Table stakes apply: you may only bet the chips
-          in front of you at the start of a hand.
+          cashed out. Standard No-Limit Texas Hold&apos;em and Pot-Limit Omaha rules apply (in Omaha you must use exactly two of your four hole cards, and a
+          raise may not exceed the size of the pot), including side pots for all-in players. Table stakes apply: you may only bet the chips in front of you at
+          the start of a hand.
         </li>
         <li>
           <strong>Provably fair shuffling.</strong> Each deck is shuffled from a random seed. A cryptographic hash of the seed is published before the hand is
@@ -164,7 +174,7 @@ export default function TermsPage() {
         understand and accept that:
       </p>
       <ul>
-        <li>RankedBet does not operate Kamino, does not hold your deposit, and does not guarantee any rate, return or the safety of your funds;</li>
+        <li>rankedbet.com does not operate Kamino, does not hold your deposit, and does not guarantee any rate, return or the safety of your funds;</li>
         <li>the rate shown is variable, estimated from on-chain data, and can change or drop to zero at any time;</li>
         <li>
           lending protocols carry risks, including smart-contract bugs, oracle failures, bad debt and governance actions, and you could lose some or all of the
@@ -174,8 +184,8 @@ export default function TermsPage() {
         <li>Earn is not a bank account or a savings product, and it is not covered by any deposit insurance or compensation scheme.</li>
       </ul>
       <p>
-        The rate shown in Earn is the rate you receive, net of RankedBet&apos;s service fee. The fee comes only out of interest, never out of your deposit, and
-        is settled in USDC when money moves out of Kamino. We may change it with notice; a change only applies to interest earned after it.
+        The rate shown in Earn is the rate you receive, net of rankedbet.com&apos;s service fee. The fee comes only out of interest, never out of your deposit,
+        and is settled in USDC when money moves out of Kamino. We may change it with notice; a change only applies to interest earned after it.
       </p>
       <p>You can switch Earn off at any time, which moves your funds back to your wallet when liquidity allows.</p>
 
@@ -238,10 +248,10 @@ export default function TermsPage() {
 
       <h2>14. Intellectual property and licence</h2>
       <p>
-        The Site, its software, design, logos, text and graphics are owned by or licensed to RankedBet and are protected by intellectual property laws. We give
-        you a limited, personal, non-exclusive, non-transferable and revocable licence to use the Services for your own non-commercial entertainment, in line
-        with these Terms. You may not copy, modify, distribute, sell, rent or create derivative works from any part of the Services, or remove any proprietary
-        notices. If you send us feedback or ideas, we may use them freely, without any obligation to you.
+        The Site, its software, design, logos, text and graphics are owned by or licensed to rankedbet.com and are protected by intellectual property laws. We
+        give you a limited, personal, non-exclusive, non-transferable and revocable licence to use the Services for your own non-commercial entertainment, in
+        line with these Terms. You may not copy, modify, distribute, sell, rent or create derivative works from any part of the Services, or remove any
+        proprietary notices. If you send us feedback or ideas, we may use them freely, without any obligation to you.
       </p>
       <p>
         We may display your username, avatar, level, badges, statistics, chat messages and hand results on the Site, including on leaderboards and in
@@ -258,7 +268,7 @@ export default function TermsPage() {
 
       <h2>16. Limitation of liability</h2>
       <p className="caps">
-        To the fullest extent permitted by law, RankedBet and its owners, officers, employees, contractors and partners will not be liable for any indirect,
+        To the fullest extent permitted by law, rankedbet.com and its owners, officers, employees, contractors and partners will not be liable for any indirect,
         incidental, special, consequential, exemplary or punitive damages, or for any loss of profits, revenue, data, goodwill or digital assets, arising from
         or related to the Services. This includes losses caused by blockchain networks, wallets, stablecoins, third-party services, hacks of your devices or
         accounts, or your failure to keep your login methods and keys secure. Our total liability for all claims relating to the Services is limited to the
@@ -268,8 +278,8 @@ export default function TermsPage() {
 
       <h2>17. Indemnity</h2>
       <p>
-        You agree to indemnify and hold harmless RankedBet and its owners, officers, employees and partners from any claims, losses, damages, liabilities and
-        expenses, including reasonable legal fees, that arise from your use of the Services, your breach of these Terms, or your violation of any law or of
+        You agree to indemnify and hold harmless rankedbet.com and its owners, officers, employees and partners from any claims, losses, damages, liabilities
+        and expenses, including reasonable legal fees, that arise from your use of the Services, your breach of these Terms, or your violation of any law or of
         anyone else&apos;s rights.
       </p>
 
@@ -316,8 +326,8 @@ export default function TermsPage() {
       </p>
       <p className="caps">
         If the dispute is not resolved within 30 days, it will be finally settled by confidential binding arbitration before a single arbitrator, conducted in
-        English{SITE.jurisdiction ? `, seated in ${SITE.jurisdiction}` : ""}, on an individual basis only. You and RankedBet each waive the right to a trial by
-        jury and the right to bring or take part in any class, collective or representative action. Either party may still bring an individual claim in a
+        English{SITE.jurisdiction ? `, seated in ${SITE.jurisdiction}` : ""}, on an individual basis only. You and rankedbet.com each waive the right to a trial
+        by jury and the right to bring or take part in any class, collective or representative action. Either party may still bring an individual claim in a
         small-claims court that has jurisdiction, or seek urgent injunctive relief from a competent court. If this arbitration agreement is found to be
         unenforceable, the dispute will be decided by the competent courts of the jurisdiction named above.
       </p>
@@ -342,7 +352,7 @@ export default function TermsPage() {
           <strong>No partnership.</strong> Nothing in these Terms creates any partnership, joint venture, employment or agency relationship.
         </li>
         <li>
-          <strong>No affiliation.</strong> RankedBet is not affiliated with or endorsed by the Solana Foundation, Circle, Privy, Glide, Kamino, or any other
+          <strong>No affiliation.</strong> rankedbet.com is not affiliated with or endorsed by the Solana Foundation, Circle, Privy, Glide, Kamino, or any other
           trademark owner named on the Site. All trademarks belong to their respective owners.
         </li>
       </ul>

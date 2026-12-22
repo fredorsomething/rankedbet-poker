@@ -15,9 +15,13 @@ export default function PrivacyPage() {
         please stop using the website.
       </p>
       <p>
-        {SITE.operator} (<strong>&ldquo;RankedBet,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;</strong>) respects your privacy. This Privacy Policy explains what
-        personal information we collect when you use {SITE.domain} and our related services (the <strong>&ldquo;Site&rdquo;</strong>), how we use and share it,
-        and the choices you have. It forms part of our <Link href="/terms">Terms &amp; Conditions</Link>.
+        {SITE.operator === SITE.name ? "rankedbet.com" : SITE.operator} (
+        <strong>
+          &ldquo;{SITE.operator === SITE.name ? "we" : "rankedbet.com"},&rdquo; {SITE.operator === SITE.name ? "" : <>&ldquo;we,&rdquo; </>}&ldquo;us&rdquo;
+        </strong>
+        ) respects your privacy. This Privacy Policy explains what personal information we collect when you use {SITE.domain} and our related services (the{" "}
+        <strong>&ldquo;Site&rdquo;</strong>), how we use and share it, and the choices you have. It forms part of our{" "}
+        <Link href="/terms">Terms &amp; Conditions</Link>.
       </p>
       <p>
         We may update this Policy from time to time. We will change the &ldquo;Last updated&rdquo; date above and, for significant changes, show a notice on the
@@ -125,8 +129,8 @@ export default function PrivacyPage() {
       <h2>5. Legal requirements and protection</h2>
       <p>
         We may disclose information to government authorities, law enforcement or other parties when we believe in good faith that it is necessary to comply
-        with the law or legal process, to enforce our Terms, to protect the rights, property or safety of RankedBet, our users or the public, or to detect and
-        prevent fraud, cheating or other illegal activity.
+        with the law or legal process, to enforce our Terms, to protect the rights, property or safety of rankedbet.com, our users or the public, or to detect
+        and prevent fraud, cheating or other illegal activity.
       </p>
 
       <h2>6. Business transfers</h2>
