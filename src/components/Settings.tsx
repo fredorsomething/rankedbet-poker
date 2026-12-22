@@ -66,7 +66,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<Settings>;
+        const saved = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<Settings> & { v?: number };
+        // v2: the four-colour deck goes back to standard for everyone once (it was easy to switch on by accident)
+        if ((saved.v ?? 1) < 2) {
+          delete saved.fourColor;
+          saved.v = 2;
+          localStorage.setItem(KEY, JSON.stringify(saved));
+        }
         setSettings({ ...DEFAULT_SETTINGS, ...saved });
       } catch {}
     }, 0);
@@ -76,7 +82,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const set = useCallback(<K extends keyof Settings>(k: K, v: Settings[K]) => {
     setSettings((s) => {
       const next = { ...s, [k]: v };
-      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(KEY, JSON.stringify({ ...next, v: 2 }));
       return next;
     });
   }, []);

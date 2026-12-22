@@ -12,7 +12,7 @@ export const GET = handle(async (req: Request) => {
   if (!uid) return ok({ tables: [] });
   const sql = await db();
   const rows = await sql<{ id: string; state: TableState; def: TableDef | null }[]>`
-    select id, state, def from poker_tables where state->'seats' @> ${JSON.stringify([{ userId: uid }])}::jsonb`;
+    select id, state, def from poker_tables where state->'seats' @> ${JSON.stringify([{ userId: uid }])}::text::jsonb`;
   const tables = rows
     .map(({ id, state, def: rowDef }) => {
       const def = TABLES.find((t) => t.id === id) ?? rowDef;

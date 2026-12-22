@@ -479,7 +479,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                     const rank = dealRank.get(i) ?? 0;
                     return (
                       <div key={i}>
-                        <div className="absolute z-10 w-[132px] h-[46px]" style={{ left: p.x, top: p.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
+                        <div className="absolute z-10 w-[112px] h-[46px]" style={{ left: p.x, top: p.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
                           {s ? (
                             <SeatView
                               s={s}
@@ -784,16 +784,10 @@ function SeatView({
 }) {
   const faded = (s.folded || s.status !== "active") && !isWinner;
   const showCards = s.hole && (!s.folded || isMe);
-  const tag =
-    s.status === "sitout"
-      ? s.sitoutReason === "disconnect"
-        ? "away"
-        : "sitting out"
-      : s.status === "reserved"
-        ? "buying in…"
-        : s.leaving
-          ? "leaving"
-          : s.lastAction;
+  // a status replaces the stack line; the last action sits beside the stack
+  const status =
+    s.status === "sitout" ? (s.sitoutReason === "disconnect" ? "Away" : "Sitting out") : s.status === "reserved" ? "Buying in…" : s.leaving ? "Leaving" : null;
+  const action = status || s.allIn ? null : s.lastAction;
   return (
     <>
       {showCards && (
@@ -838,15 +832,21 @@ function SeatView({
         </div>
       )}
       <div
-        className={`absolute inset-0 rounded-xl border-2 bg-[#12131d] px-2 flex flex-col justify-center ${faded ? "opacity-60" : ""} ${
+        className={`absolute inset-0 rounded-xl border-[1.5px] bg-[#12131d]/95 px-2 pb-[3px] flex flex-col justify-center ${faded ? "opacity-60" : ""} ${
           isWinner ? "border-win shadow-[0_0_22px_rgba(34,197,94,.6)]" : isTurn ? "border-gold turn-ring" : isMe ? "border-violet/70" : "border-[#2c2f45]"
         }`}
       >
         <div className="flex items-center gap-1 min-w-0">
-          <Avatar a={s.avatar} size={14} />
-          <span className="font-semibold text-[12.5px] leading-tight truncate">{s.username}</span>
+          <Avatar a={s.avatar} size={13} />
+          <span className="font-semibold text-[12px] leading-tight truncate">{s.username}</span>
         </div>
-        <div className="font-display text-gold text-[15px] leading-none mt-1 truncate">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</div>
+        <div className="mt-[3px] min-w-0 leading-none truncate">
+          {status ? (
+            <span className="text-[11px] font-semibold text-white/60">{status}</span>
+          ) : (
+            <span className="font-display text-gold text-[14px]">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</span>
+          )}
+        </div>
         {isTurn && (
           <div className="absolute left-1.5 right-1.5 bottom-[3px] h-[3px] rounded-full bg-black/60 overflow-hidden">
             <div
@@ -861,12 +861,12 @@ function SeatView({
           D
         </span>
       )}
-      <div className="absolute left-1.5 -bottom-[9px] z-10 scale-90 origin-left rounded-md bg-[#12131d] leading-none flex">
+      <div className="absolute left-1.5 -bottom-[8px] z-10 scale-[.8] origin-left rounded-md bg-[#12131d] leading-none flex">
         <RankTag level={s.level} size="xs" />
       </div>
-      {tag && (
-        <div className="absolute right-1.5 -bottom-[11px] z-10 text-[10px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-full bg-black/85 border border-white/10 text-white/90 whitespace-nowrap">
-          {tag}
+      {action && (
+        <div className="absolute right-1.5 -bottom-[8px] z-10 text-[9px] font-bold uppercase tracking-wide px-1.5 py-[2px] leading-none rounded-md bg-[#0b0c14] border border-white/15 text-white/80 whitespace-nowrap">
+          {action}
         </div>
       )}
     </>

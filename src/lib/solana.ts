@@ -236,11 +236,26 @@ export async function buildPayout(to: string, amount: number) {
   };
 }
 
+/**
+ * Send and wait for "confirmed" by polling signature status over plain HTTP. (web3.js's
+ * confirmTransaction waits on a websocket, which serverless functions and our RPC provider don't
+ * keep open, so it used to hang until the blockhash expired, a minute or more.) Re-sends every
+ * couple of seconds while waiting. Throws "Still confirming" after ~40s; callers then check the
+ * outcome and leave it to reconcile().
+ */
 export async function broadcastAndConfirm(p: { raw: Buffer | Uint8Array; signature: string; blockhash: string; lastValidBlockHeight: number }) {
   const conn = connection();
-  await conn.sendRawTransaction(p.raw, { skipPreflight: false, maxRetries: 5 });
-  const res = await conn.confirmTransaction({ signature: p.signature, blockhash: p.blockhash, lastValidBlockHeight: p.lastValidBlockHeight }, "confirmed");
-  if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
+  await conn.sendRawTransaction(p.raw, { skipPreflight: false, maxRetries: 0 });
+  const until = Date.now() + 40_000;
+  for (let i = 1; Date.now() < until; i++) {
+    await new Promise((r) => setTimeout(r, i < 6 ? 500 : 1000));
+    const st = (await conn.getSignatureStatuses([p.signature])).value[0];
+    if (st?.err) throw new Error(`Transaction failed: ${JSON.stringify(st.err)}`);
+    if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") return;
+    if (!st && i % 4 === 0) await conn.sendRawTransaction(p.raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+    if (i % 10 === 0 && (await conn.getBlockHeight("confirmed")) > p.lastValidBlockHeight) throw new Error("Transaction expired before it landed");
+  }
+  throw new Error("Still confirming");
 }
 
 /** 'confirmed' | 'failed' | 'expired' (never landed, safe to retry) | 'pending' */

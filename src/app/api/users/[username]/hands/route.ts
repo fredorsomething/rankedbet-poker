@@ -44,7 +44,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
       p->>'handName' as hand_name,
       p->'hole' as hole, (p->>'shown')::boolean as shown, (p->>'folded')::boolean as folded
     from hands h, jsonb_array_elements(h.players) p
-    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})
+    where h.players @> ${match}::text::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})
     order by h.id desc limit ${MAX_SERIES}`;
 
   const [agg] = await sql<{ n: number; avg_pot: number; best_win: number; worst_loss: number; net: number }[]>`
@@ -54,7 +54,7 @@ export const GET = handle(async (req: Request, ctx: RouteContext<"/api/users/[us
       coalesce(min((p->>'won')::bigint - (p->>'contributed')::bigint), 0)::bigint as worst_loss,
       coalesce(sum((p->>'won')::bigint - (p->>'contributed')::bigint), 0)::bigint as net
     from hands h, jsonb_array_elements(h.players) p
-    where h.players @> ${match}::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})`;
+    where h.players @> ${match}::text::jsonb and p->>'userId' = ${u.id} and h.table_id = any(${ids})`;
 
   const names = await tableNames([...new Set(rows.map((r) => r.table_id))]);
   const tableName = (id: string) => names.get(id) ?? id;
