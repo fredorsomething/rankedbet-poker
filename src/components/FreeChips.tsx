@@ -17,7 +17,7 @@ export function ChipIcon({ className = "" }: { className?: string }) {
 /** "1,000" with the chip icon: an amount of free chips with the chip icon. */
 export function Chips({ v, sign = false, className = "" }: { v: number; sign?: boolean; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 align-middle ${className}`}>
+    <span translate="no" className={`notranslate inline-flex items-center gap-1 align-middle ${className}`}>
       <ChipIcon />
       {fmtChips(v, { sign })}
     </span>
@@ -27,7 +27,7 @@ export function Chips({ v, sign = false, className = "" }: { v: number; sign?: b
 /** A pair like blinds or a buy-in range, with one chip icon, e.g. "5/10". */
 export function ChipsPair({ a, b, sep = "/", className = "" }: { a: number; b: number; sep?: string; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 align-middle ${className}`}>
+    <span translate="no" className={`notranslate inline-flex items-center gap-1 align-middle ${className}`}>
       <ChipIcon />
       {fmtChips(a)}
       {sep}

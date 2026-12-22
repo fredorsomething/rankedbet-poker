@@ -6,6 +6,7 @@ import TopNav from "./TopNav";
 import ChatSidebar from "./ChatSidebar";
 import UsernameModal from "./UsernameModal";
 import { WalletProvider } from "./hooks";
+import { TranslateLoader } from "./Language";
 import StatsBar from "./StatsBar";
 import Footer from "./Footer";
 import { MyTablesProvider, TurnBanner } from "./MyTables";
@@ -73,6 +74,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <WalletProvider>
+      <TranslateLoader />
       <MyTablesProvider>
         <SettingsProvider>
           <div className={`stars flex flex-col ${full ? "h-[100dvh] overflow-hidden" : "min-h-screen"}`}>

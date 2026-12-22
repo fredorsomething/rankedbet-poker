@@ -68,7 +68,7 @@ export function PlayerName({
     </span>
   );
   return (
-    <span className={`inline-flex items-center gap-1.5 min-w-0 ${className}`}>
+    <span translate="no" className={`notranslate inline-flex items-center gap-1.5 min-w-0 ${className}`}>
       <RankTag level={level} owner={owner} size="xs" />
       {link ? (
         <Link href={`/u/${username}`} className="hover:underline truncate">
@@ -121,7 +121,8 @@ export function PlayingCard({
   const s = SUIT[card[1]];
   return (
     <div
-      className={`${dims} ${className} rounded-lg bg-white shadow-lg flex flex-col items-center justify-center leading-none ${dim ? "opacity-40" : ""}`}
+      translate="no"
+      className={`notranslate ${dims} ${className} rounded-lg bg-white shadow-lg flex flex-col items-center justify-center leading-none ${dim ? "opacity-40" : ""}`}
       style={{ color: four ? s.four : s.color }}
     >
       <span className="font-display">{rank}</span>

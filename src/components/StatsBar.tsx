@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { SITE } from "@/lib/site";
+import { useWallet } from "./hooks";
+import { LanguagePicker } from "./Language";
 import { usePoll } from "./ui";
 import { IconBrandDiscordFilled, IconBrandX, IconTrendingUp } from "@tabler/icons-react";
 
@@ -22,6 +24,7 @@ export function DiscordIcon({ className = "w-4 h-4" }: { className?: string }) {
 /** Thin band above the nav: all-time numbers on the left, legal links and socials on the right. */
 export default function StatsBar() {
   const [s, setS] = useState<Stats | null>(null);
+  const { info } = useWallet();
   const load = useCallback(async () => {
     const r = await fetch("/api/stats", { cache: "no-store" });
     if (r.ok) setS(await r.json());
@@ -45,7 +48,8 @@ export default function StatsBar() {
       <span className={`${item} max-md:hidden`}>
         Paid out <b className="text-win font-semibold">{s ? fmtUsd(s.paidOut) : "…"}</b>
       </span>
-      {s?.earnApy ? (
+      {/* no need to advertise Earn to someone already using it */}
+      {s?.earnApy && !info?.earn.on ? (
         <Link href="/wallet" className={`${item} max-lg:hidden hover:text-white`}>
           <IconTrendingUp size={14} stroke={2.2} className="text-win" /> Earn <b className="text-win font-semibold">{(s.earnApy * 100).toFixed(2)}% APY</b>
         </Link>
@@ -68,6 +72,8 @@ export default function StatsBar() {
             <DiscordIcon />
           </a>
         )}
+        <span className="w-px h-3.5 bg-line" />
+        <LanguagePicker />
       </div>
     </div>
   );

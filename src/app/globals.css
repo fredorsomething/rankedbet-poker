@@ -438,3 +438,22 @@ html.locked body {
 .hero-play:active {
   transform: translateY(1px);
 }
+
+/* Google page translator: keep its banner, tooltip and highlights out of the way */
+body > .skiptranslate,
+iframe.skiptranslate,
+.goog-te-banner-frame,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+.goog-text-highlight,
+font[style*="background-color"] {
+  background: none !important;
+  box-shadow: none !important;
+}

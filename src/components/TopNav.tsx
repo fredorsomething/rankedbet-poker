@@ -44,7 +44,8 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
     <Link
       href="/"
       aria-label="rankedbet.com"
-      className={`shrink-0 flex items-center font-bold tracking-tight text-white leading-none ${size === "sm" ? "gap-2 text-[16px]" : "gap-2 sm:gap-2.5 text-[15px] sm:text-[19px]"}`}
+      translate="no"
+      className={`notranslate shrink-0 flex items-center font-bold tracking-tight text-white leading-none ${size === "sm" ? "gap-2 text-[16px]" : "gap-2 sm:gap-2.5 text-[15px] sm:text-[19px]"}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- 5 KB mark, no optimiser needed */}
       <img src="/logo-mark.webp" alt="" width={48} height={48} className={size === "sm" ? "w-6 h-6" : "w-7 h-7 sm:w-8 sm:h-8"} />
