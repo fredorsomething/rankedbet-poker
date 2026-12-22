@@ -3,20 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  DAILY_CHIPS,
-  FREE_STAKES,
-  GAME_NAMES,
-  MAX_ROOMS,
-  STAKES,
-  fmtChips,
-  fmtUsd,
-  isFree,
-  makeDef,
-  type Currency,
-  type Game,
-  type TableDef,
-} from "@/lib/config";
+import { DAILY_CHIPS, FREE_STAKES, GAME_NAMES, MAX_ROOMS, STAKES, fmtChips, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
 import { Chips, ChipIcon, ChipsPair, useFreeChips } from "./FreeChips";
 import { UsdcIcon, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
@@ -69,7 +56,7 @@ function Seg<T extends string>({ value, onChange, options }: { value: T; onChang
 export default function Lobby() {
   const { authenticated, login } = useApp();
   const router = useRouter();
-  const [data, setData] = useState<{ tables: LobbyTable[]; online: number; hands24h: number } | null>(null);
+  const [data, setData] = useState<{ tables: LobbyTable[] } | null>(null);
   const [mode, setModeState] = useState<Currency>("usdc");
   const [game, setGame] = useState<"all" | Game>("all");
   const [size, setSize] = useState<"all" | "6" | "2">("all");
@@ -93,8 +80,6 @@ export default function Lobby() {
 
   const all = data?.tables ?? [];
   const shown = all.filter((t) => t.currency === mode && (game === "all" || t.game === game) && (size === "all" || String(t.maxSeats) === size));
-  const inPlay = all.filter((t) => !isFree(t)).reduce((a, t) => a + t.inPlay, 0);
-  const seated = all.reduce((a, t) => a + t.players, 0);
 
   const privateRooms = <PrivateRooms onCreate={() => (authenticated ? setCreating(true) : login())} onError={(msg) => setToast({ msg, kind: "error" })} />;
 
@@ -135,17 +120,6 @@ export default function Lobby() {
         />
         <Seg value={game} onChange={setGame} options={GAMES} />
         <Seg value={size} onChange={setSize} options={SIZES} />
-        <div className="ml-auto hidden xl:flex items-center gap-4 text-[13px] text-muted whitespace-nowrap">
-          <span>
-            <b className="text-white font-medium">{data?.online ?? "…"}</b> online
-          </span>
-          <span>
-            <b className="text-white font-medium">{data ? seated : "…"}</b> seated
-          </span>
-          <span>
-            <b className="text-win font-medium">{data ? fmtUsd(inPlay) : "…"}</b> in play
-          </span>
-        </div>
       </div>
 
       {mode === "chips" && <FreeClaim onResult={(msg, kind) => setToast({ msg, kind })} />}
