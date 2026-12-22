@@ -429,3 +429,22 @@ export async function spendable(owner: string) {
   const b = await walletBalances(owner, 0);
   return { usdc: b.usdc, earn: b.earn, ctokens: b.ctokens, total: b.usdc + b.earn };
 }
+
+/**
+ * USDC plus savings for many wallets at once, for the balance leaderboard: 50 wallets per RPC call.
+ * Savings are shown before the interest share is settled, so they can differ by a fraction of a cent.
+ */
+export async function manyBalances(owners: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const r = EARN_AVAILABLE ? await loadReserve(60_000).catch(() => null) : null;
+  for (let i = 0; i < owners.length; i += 50) {
+    const part = owners.slice(i, i + 50);
+    const pks = part.map((o) => new PublicKey(o));
+    const accs = await connection().getMultipleAccountsInfo([...pks.map((pk) => ata(pk)), ...(r ? pks.map((pk) => ctokenAta(r, pk)) : [])], "confirmed");
+    part.forEach((o, k) => {
+      const saved = r ? Number(ctokensToUsdc(r, tokenAmount(accs[part.length + k]?.data))) : 0;
+      out.set(o, Number(tokenAmount(accs[k]?.data)) + saved);
+    });
+  }
+  return out;
+}

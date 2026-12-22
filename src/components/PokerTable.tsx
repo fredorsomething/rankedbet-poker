@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from "react";
 import { ACTION_MS, CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef } from "@/lib/config";
 import type { TableView } from "@/lib/poker/engine";
+import { BOT_INFO, BOT_LEVELS, botLevelOf, type BotLevel } from "@/lib/poker/botIds";
 import { bestHand } from "@/lib/poker/evaluator";
 import { useApp } from "./Providers";
 import { useMyTables } from "./MyTables";
@@ -12,7 +13,18 @@ import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { PRESETS, useSettings } from "./Settings";
 import { Usdc, UsdcIcon, UsdcPair } from "./Usdc";
 import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
-import { IconArrowLeft, IconArrowsMaximize, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconLink, IconX } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconArrowsMaximize,
+  IconArrowRight,
+  IconCheck,
+  IconHistory,
+  IconLayoutGrid,
+  IconLink,
+  IconRobot,
+  IconUserPlus,
+  IconX,
+} from "@tabler/icons-react";
 import { Avatar } from "./icons";
 
 type Resp = { view: TableView; serverTime: number };
@@ -133,6 +145,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   const [buyinSeat, setBuyinSeat] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [botSeat, setBotSeat] = useState<number | null>(null);
   const [pre, setPre] = useState<Pre | null>(null);
   const [stageRef, size] = useSize<HTMLDivElement>();
   const now = useNow(200);
@@ -192,6 +205,25 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
     }
   }
 
+  async function bot(method: "POST" | "DELETE", seat: number, level?: BotLevel) {
+    setBusy(true);
+    try {
+      const r = await api<{ view: TableView }>(`/api/tables/${def.id}/bots`, { method, json: { seat, level } });
+      setView(r.view);
+      setBotSeat(null);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function invite() {
+    const how = await shareTable(def);
+    if (how === "copied") setToast({ msg: "Invite link copied. Send it to your friends!", kind: "ok" });
+    else if (how === "failed") setToast({ msg: "Couldn't copy the link. Copy it from the address bar instead.", kind: "error" });
+  }
+
   async function buyIn(seat: number, amount: number) {
     setBusy(true);
     try {
@@ -232,6 +264,8 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   const mySeat = view?.mySeat ?? -1;
   const rot = mySeat >= 0 ? mySeat : 0;
   const me_ = mySeat >= 0 ? view?.seats[mySeat] : null;
+  // free tables: the next empty seat round from you calls a bot, the others invite people
+  const nextBotSeat = free && me_ ? Array.from({ length: n }, (_, k) => (rot + k) % n).find((i) => !view!.seats[i]) : undefined;
   const myTurn = !!view?.legal;
   const msLeft = view?.deadline ? Math.max(0, view.deadline - (now + offset)) : 0;
 
@@ -492,6 +526,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                               cardSize={isMe ? (tile ? "md" : "lg") : "sm"}
                               deal={dealAnim ? { dx: (L.cx - p.x) / L.s, dy: (L.cy - p.y) / L.s + 50, rank, count: inHandCount } : null}
                               reveal={revealAnim}
+                              onRemoveBot={free && me_ && botLevelOf(s.userId) && !s.leaving ? () => void bot("DELETE", i) : undefined}
                             />
                           ) : mySeat < 0 ? (
                             <button
@@ -500,8 +535,23 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                             >
                               SIT
                             </button>
+                          ) : i === nextBotSeat ? (
+                            <button
+                              className={`${EMPTY_SEAT} border-violet/60 text-[#c4b5fd] hover:border-violet hover:text-white`}
+                              onClick={() => setBotSeat(i)}
+                            >
+                              <IconRobot size={16} stroke={2} className="shrink-0" />
+                              Call bot
+                            </button>
                           ) : (
-                            <div className="absolute inset-x-5 inset-y-2 rounded-xl border border-white/10 bg-black/20" />
+                            <button
+                              className={`${EMPTY_SEAT} border-white/20 text-white/65 hover:border-gold hover:text-gold`}
+                              onClick={() => void invite()}
+                              title="Share a link to this table"
+                            >
+                              <IconUserPlus size={15} stroke={2} className="shrink-0" />
+                              Invite players
+                            </button>
                           )}
                         </div>
                         {s && s.bet > 0 && (
@@ -664,6 +714,28 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
           </div>
         </Modal>
 
+        <Modal open={botSeat !== null} onClose={() => !busy && setBotSeat(null)} title="Call a bot">
+          <div className="space-y-2">
+            {BOT_LEVELS.map((l) => (
+              <button
+                key={l}
+                disabled={busy}
+                onClick={() => botSeat !== null && void bot("POST", botSeat, l)}
+                className="w-full flex items-center gap-3 rounded-xl border border-line bg-panel2 px-3.5 py-3 text-left hover:border-white/30 transition-colors disabled:opacity-50"
+              >
+                <Avatar a={BOT_INFO[l].avatar} size={26} />
+                <span className="min-w-0">
+                  <span className="block font-semibold" style={{ color: BOT_INFO[l].color }}>
+                    {BOT_INFO[l].label}
+                  </span>
+                  <span className="block text-[13px] text-muted">{BOT_INFO[l].blurb}</span>
+                </span>
+              </button>
+            ))}
+            <p className="text-xs text-muted pt-1">Bots only see their own cards. Hands earn XP when at least two people are playing.</p>
+          </div>
+        </Modal>
+
         <UnitCtx.Provider value={{ currency: def.currency, bb: def.bb, inBB: false }}>
           <BuyInModal
             open={buyinSeat !== null}
@@ -769,6 +841,7 @@ function SeatView({
   cardSize,
   deal,
   reveal,
+  onRemoveBot,
 }: {
   s: Seat;
   handNo: number;
@@ -781,7 +854,10 @@ function SeatView({
   /** fly the cards in from the middle: offset to the middle, and this seat's place in the deal */
   deal: { dx: number; dy: number; rank: number; count: number } | null;
   reveal: boolean;
+  /** set when this seat is a bot you may send away */
+  onRemoveBot?: () => void;
 }) {
+  const bot = botLevelOf(s.userId);
   const faded = (s.folded || s.status !== "active") && !isWinner;
   const showCards = s.hole && (!s.folded || isMe);
   // a status replaces the stack line; the last action sits beside the stack
@@ -862,8 +938,27 @@ function SeatView({
         </span>
       )}
       <div className="absolute left-1.5 -bottom-[8px] z-10 scale-[.8] origin-left rounded-md bg-[#12131d] leading-none flex">
-        <RankTag level={s.level} size="xs" />
+        {bot ? (
+          <span
+            className="rank-tag inline-flex items-center rounded-md text-[10px] px-1.5 py-[1px]"
+            style={{ color: BOT_INFO[bot].color, background: `${BOT_INFO[bot].color}1a`, border: `1px solid ${BOT_INFO[bot].color}55` }}
+          >
+            [BOT]
+          </span>
+        ) : (
+          <RankTag level={s.level} size="xs" />
+        )}
       </div>
+      {onRemoveBot && (
+        <button
+          className="absolute right-1 top-[19px] z-10 w-5 h-5 rounded-md grid place-items-center text-white/40 hover:text-white hover:bg-white/10"
+          onClick={onRemoveBot}
+          title={`Send ${s.username} away`}
+          aria-label={`Send ${s.username} away`}
+        >
+          <IconX size={12} stroke={2.6} />
+        </button>
+      )}
       {action && (
         <div className="absolute right-1.5 -bottom-[8px] z-10 text-[9px] font-bold uppercase tracking-wide px-1.5 py-[2px] leading-none rounded-md bg-[#0b0c14] border border-white/15 text-white/80 whitespace-nowrap">
           {action}
@@ -1145,16 +1240,30 @@ function DepositLink({ className, children, onOpen }: { className: string; child
   );
 }
 
+/** An empty seat once you're sitting: a button to fill it. */
+const EMPTY_SEAT =
+  "absolute inset-x-0 inset-y-1 rounded-xl border-[1.5px] border-dashed bg-black/40 flex items-center justify-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors";
+
+/** Share a table: the phone's share sheet on touch screens, otherwise the link goes to the clipboard. */
+async function shareTable(def: Pick<TableDef, "id" | "code">): Promise<"shared" | "copied" | "failed"> {
+  const url = `${window.location.origin}/table/${def.id}`;
+  if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+    await navigator.share({ title: "Join my poker table", text: def.code ? `Code ${def.code}` : undefined, url }).catch(() => {});
+    return "shared";
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return "copied";
+  } catch {
+    return "failed";
+  }
+}
+
 /** Private tables: the code, and a button that copies the invite link. */
 function InviteButton({ id, code }: { id: string; code: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    const url = `${window.location.origin}/table/${id}`;
-    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
-      await navigator.share({ title: "Join my poker table", text: `Code ${code}`, url }).catch(() => {});
-      return;
-    }
-    await navigator.clipboard.writeText(url).catch(() => {});
+    if ((await shareTable({ id, code })) !== "copied") return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

@@ -121,7 +121,6 @@ alter table users add column if not exists earn_on boolean not null default fals
 -- what each micro-kUSDC of the player's is owed, in player-index units (see playerIndex in earn.ts)
 alter table users add column if not exists earn_units double precision;
 create table if not exists earn_index (id int primary key, idx double precision not null, apy double precision not null, at timestamptz not null);
-alter table earn_txs add column if not exists fee bigint not null default 0;
 alter table users alter column avatar set default 'cards';
 
 create table if not exists earn_txs (
@@ -137,6 +136,7 @@ create table if not exists earn_txs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table earn_txs add column if not exists fee bigint not null default 0;
 create index if not exists earn_txs_user_idx on earn_txs (user_id, created_at desc);
 
 alter table users add column if not exists rep int not null default 0;
@@ -144,8 +144,6 @@ alter table users add column if not exists tips_sent bigint not null default 0;
 alter table users add column if not exists tips_received bigint not null default 0;
 alter table users add column if not exists play_chips bigint not null default 0;
 alter table users add column if not exists last_free_chips date;
-alter table chat add column if not exists kind text not null default 'user';
-alter table chat add column if not exists meta jsonb;
 
 create table if not exists tips (
   id uuid primary key default gen_random_uuid(),
@@ -207,6 +205,8 @@ create table if not exists chat (
   body text not null,
   created_at timestamptz not null default now()
 );
+alter table chat add column if not exists kind text not null default 'user';
+alter table chat add column if not exists meta jsonb;
 
 -- GIPHY results shared by every server, and the hourly call budget
 create table if not exists gif_cache (key text primary key, data jsonb not null, at timestamptz not null default now());
@@ -226,6 +226,11 @@ update users u set total_won = coalesce((
 ), 0) where u.total_won is null;
 alter table users alter column total_won set default 0;
 create index if not exists users_total_won_idx on users (total_won desc nulls last);
+
+-- USDC held (wallet, savings and cash-table stacks), refreshed in batches for the leaderboard
+alter table users add column if not exists usdc_balance bigint;
+alter table users add column if not exists usdc_balance_at timestamptz;
+create index if not exists users_usdc_balance_idx on users (usdc_balance desc nulls last);
 `;
 
 export function ensureSchema(): Promise<void> {

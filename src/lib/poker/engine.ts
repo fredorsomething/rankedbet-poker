@@ -55,6 +55,8 @@ export type TableState = {
   winners: Winner[];
   lastHand: { handNo: number; seed: string; seedHash: string; board: string[]; winners: Winner[] } | null;
   log: string[];
+  /** when the computer player to act will make its move (free tables) */
+  botAt?: number | null;
 };
 
 export type TableConfig = {
@@ -612,6 +614,7 @@ export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, 
 export function nextDeadline(s: TableState): number | null {
   const ds: number[] = [];
   if (s.deadline) ds.push(s.deadline);
+  if (s.botAt) ds.push(s.botAt);
   for (const x of s.seats) {
     if (!x) continue;
     if (x.status === "reserved" && x.reservedUntil) ds.push(x.reservedUntil);

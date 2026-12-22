@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
+import { Chips } from "@/components/FreeChips";
+import { Usdc } from "@/components/Usdc";
 import { LevelShield, PlayerName, usePoll } from "@/components/ui";
 import { Avatar, Place } from "@/components/icons";
 
@@ -13,6 +15,8 @@ type Row = {
   xp: number;
   netProfit: number;
   totalWon: number;
+  usdc?: number;
+  chips?: number;
   biggestPot: number;
   handsWon: number;
   handsPlayed: number;
@@ -25,6 +29,8 @@ const TABS = [
   { k: "profit", l: "Profit", val: (r: Row) => fmtUsd(r.netProfit, { sign: true }) },
   { k: "xp", l: "Level", val: (r: Row) => `${r.xp.toLocaleString()} XP` },
   { k: "wins", l: "Hands Won", val: (r: Row) => r.handsWon.toLocaleString() },
+  { k: "usdc", l: "USDC Balance", val: (r: Row) => <Usdc v={r.usdc ?? 0} /> },
+  { k: "chips", l: "Free Chips", val: (r: Row) => <Chips v={r.chips ?? 0} /> },
 ] as const;
 
 export default function Leaderboard() {
@@ -71,8 +77,12 @@ export default function Leaderboard() {
               <PlayerName username={r.username} level={r.level} owner={r.owner} badges={r.badges} />
               <div className="text-xs text-muted">{r.handsPlayed.toLocaleString()} hands</div>
             </div>
-            <LevelShield level={r.level} owner={r.owner} />
-            <div className={`font-display text-lg w-32 text-right ${tab === "profit" ? (r.netProfit >= 0 ? "text-win" : "text-red-400") : "text-white"}`}>
+            <span className="max-sm:hidden">
+              <LevelShield level={r.level} owner={r.owner} />
+            </span>
+            <div
+              className={`font-display text-lg shrink-0 sm:w-32 text-right ${tab === "profit" ? (r.netProfit >= 0 ? "text-win" : "text-red-400") : "text-white"}`}
+            >
               {t.val(r)}
             </div>
           </div>

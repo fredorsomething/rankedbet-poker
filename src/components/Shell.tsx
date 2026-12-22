@@ -77,7 +77,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <TranslateLoader />
       <MyTablesProvider>
         <SettingsProvider>
-          <div className={`stars flex flex-col ${full ? "h-[100dvh] overflow-hidden" : "min-h-screen"}`}>
+          <div className={`flex flex-col ${full ? "h-[100dvh] overflow-hidden" : "min-h-screen"}`}>
             <div className={`${full ? "shrink-0" : "sticky top-0"} z-50`}>
               {/* at a table on a phone or tablet, the site bars give way to the table */}
               <div className={full ? "max-lg:hidden" : ""}>

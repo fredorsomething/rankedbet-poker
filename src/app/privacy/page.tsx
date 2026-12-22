@@ -75,7 +75,8 @@ export default function PrivacyPage() {
       <ul>
         <li>
           Your <strong>username, avatar, level, rank, badges, statistics, leaderboard position, chat messages and hand results</strong> (including any cards
-          shown at showdown) can be seen by other users and the public.
+          shown at showdown) can be seen by other users and the public. Leaderboards also show the <strong>USDC and free-chip balances</strong> of top players
+          next to their usernames.
         </li>
         <li>
           Transactions on the Solana blockchain, including your wallet address, balances and transfers, are <strong>public and permanent</strong>. Anyone can

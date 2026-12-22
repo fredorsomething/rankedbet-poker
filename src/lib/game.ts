@@ -8,6 +8,7 @@ import {
   act,
   emptyState,
   leave,
+  legalActions,
   newEffects,
   newSeat,
   nextDeadline,
@@ -19,6 +20,8 @@ import {
   type TableState,
 } from "./poker/engine";
 import { BADGES, levelFromXp, XP } from "./progression";
+import { BOT_INFO, BOT_PREFIX, botLevelOf, botName, isBotId, type BotLevel } from "./poker/botIds";
+import { decide, thinkMs, type BotView } from "./poker/bots";
 import { processPayouts } from "./payments";
 
 type Tx = postgres.TransactionSql;
@@ -74,6 +77,7 @@ export async function withTable<T>(tableId: string, fn: (s: TableState, cfg: Tab
     tick(s, cfg, now, fx, seed);
     const out = await fn(s, cfg, fx, now, tx);
     tick(s, cfg, now, fx, seed);
+    if (cfg.chips) runBots(s, cfg, now, fx);
     await applyEffects(tx, def, s, fx, payoutIds);
     const nt = nextDeadline(s);
     await tx`update poker_tables set state = ${tx.json(s as never)}, next_tick = ${nt ? new Date(nt) : null}, updated_at = now() where id = ${tableId}`;
@@ -131,16 +135,21 @@ async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, p
 /**
  * Free-chip tables: chips go back to the player's chip balance instead of their wallet, and hands
  * don't touch money stats, leaderboards or money badges. They still earn XP for playing and winning
- * (no pot-size bonus) and are kept in hand history.
+ * against other people (no pot-size bonus) and are kept in hand history.
  */
 async function applyFreeEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects) {
   for (const p of fx.payouts) {
-    if (p.amount > 0) await tx`update users set play_chips = play_chips + ${p.amount} where id = ${p.userId}`;
+    if (p.amount > 0 && !isBotId(p.userId)) await tx`update users set play_chips = play_chips + ${p.amount} where id = ${p.userId}`;
   }
   for (const h of fx.hands) {
+    // bots have no account: keep their name in the record so the hand history can show it
+    const players = h.players.map((p) => (isBotId(p.userId) ? { ...p, username: s.seats.find((x) => x?.userId === p.userId)?.username ?? "Bot" } : p));
     await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players)
-             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(h.players as never)})`;
-    for (const p of h.players) {
+             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(players as never)})`;
+    // XP only for hands against other people, so levels can't be farmed off bots
+    const humans = h.players.filter((p) => !isBotId(p.userId));
+    if (humans.length < 2) continue;
+    for (const p of humans) {
       const xp = XP.handPlayed + (p.won > 0 ? XP.handWon : 0);
       const [u] = await tx<{ xp: number }[]>`update users set xp = xp + ${xp} where id = ${p.userId} returning xp`;
       const seat = s.seats.find((x) => x && x.userId === p.userId);
@@ -283,7 +292,7 @@ export async function lobby() {
     const seated = s ? s.seats.filter((x) => x && x.status !== "reserved") : [];
     return {
       ...t,
-      players: seated.length,
+      players: seated.filter((x) => !isBotId(x!.userId)).length, // people, not bots
       seats: s ? s.seats.map((x) => (x && x.status !== "reserved" ? { username: x.username, avatar: x.avatar, level: x.level } : null)) : [],
       inPlay: seated.reduce((a, x) => a + (x ? x.stack + (["preflop", "flop", "turn", "river"].includes(s!.phase) ? x.contributed : 0) : 0), 0),
       phase: s?.phase ?? "waiting",
@@ -298,7 +307,7 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ROOMS = 3;
 export const privateId = (code: string) => `p-${code.toLowerCase()}`;
 const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
-const isEmpty = (s: TableState) => s.seats.every((x) => !x);
+const isEmpty = (s: TableState) => s.seats.every((x) => !x || isBotId(x.userId));
 
 /** Create a private room. Anyone with the link or code can sit; it never shows in the lobby. */
 export async function createPrivate(u: UserRow & { username: string }, opts: { game: Game; currency: Currency; stake: string; seats: number }) {
@@ -344,7 +353,7 @@ export async function myPrivateRooms(userId: string) {
   const sql = await db();
   const rows = await sql<{ def: TableDef; state: TableState }[]>`
     select def, state from poker_tables where private and owner_id = ${userId} and code is not null order by created_at desc`;
-  return rows.map(({ def, state }) => ({ ...def, players: state.seats.filter((x) => x && x.status !== "reserved").length }));
+  return rows.map(({ def, state }) => ({ ...def, players: state.seats.filter((x) => x && x.status !== "reserved" && !isBotId(x.userId)).length }));
 }
 
 /**
@@ -388,4 +397,137 @@ export async function tableNames(ids: string[]) {
     for (const r of rows) out.set(r.id, r.name);
   }
   return out;
+}
+
+/* ------------------------------- computer players ------------------------------- */
+
+const MAX_BOTS_PER_CALL = 12;
+
+const botBuyin = (cfg: TableConfig) => Math.min(cfg.maxBuyin, 100 * cfg.bb);
+
+/** What the bot in seat i may see: its own cards and the public table, nothing else. */
+function botView(s: TableState, cfg: TableConfig, i: number): BotView | null {
+  const me = s.seats[i];
+  const legal = legalActions(s, cfg, i);
+  if (!me?.hole || !legal) return null;
+  // chips bet beyond what this bot can match aren't its to win
+  const cover = me.contributed + legal.toCall;
+  return {
+    game: cfg.game ?? "nlh",
+    street: s.phase as BotView["street"],
+    hole: me.hole,
+    board: s.board,
+    bb: cfg.bb,
+    unit: cfg.unit ?? 1,
+    pot: s.seats.reduce((a, x) => a + (x ? Math.min(x.contributed, cover) : 0), 0),
+    toCall: legal.toCall,
+    canCheck: legal.canCheck,
+    canRaise: legal.canRaise,
+    minRaiseTo: legal.minRaiseTo,
+    maxRaiseTo: legal.maxRaiseTo,
+    currentBet: s.currentBet,
+    myBet: me.bet,
+    stack: me.stack,
+    opps: s.seats
+      .filter((x, j): x is NonNullable<typeof x> => !!x && j !== i && x.inHand && !x.folded)
+      .map((x) => ({ stack: x.stack, bet: x.bet, allIn: x.allIn, aggressor: x.bet > 0 && ["Bet", "Raise", "All-in"].includes(x.lastAction ?? "") })),
+  };
+}
+
+/**
+ * Let the computer players move. Each waits a short "thinking" time (s.botAt, which nextDeadline
+ * reports so the table is ticked then). Bots keep themselves topped up, sit out while no person at
+ * the table is playing, and leave five minutes after the last person goes.
+ */
+function runBots(s: TableState, cfg: TableConfig, now: number, fx: Effects) {
+  const bots = () => s.seats.map((x, i) => (x && isBotId(x.userId) ? i : -1)).filter((i) => i >= 0);
+  if (!bots().length) {
+    s.botAt = null;
+    return;
+  }
+  const people = s.seats.filter((x) => x && !isBotId(x.userId));
+  const playing = people.some((x) => x!.status === "active");
+  const topUp = () => {
+    for (const i of bots()) {
+      const b = s.seats[i]!;
+      b.lastSeen = now;
+      b.timeouts = 0;
+      if (b.leaving) continue;
+      // once a hand is complete its pot is paid, so a busted bot rebuys before the table clears it
+      const idle = !b.inHand || s.phase === "complete";
+      if (idle && b.stack < cfg.bb * 20) b.stack = botBuyin(cfg);
+      if (playing && b.status === "sitout") {
+        b.status = "active";
+        b.sitoutReason = null;
+        b.sitoutSince = null;
+      } else if (!playing && b.status === "active" && idle) {
+        // nobody to play against: sit out (refreshed so they aren't kicked while someone's seated)
+        b.status = "sitout";
+        b.sitoutReason = "manual";
+      }
+      // the usual five-minute limit only runs once everyone has gone, which leaves time to rebuy
+      if (b.status === "sitout" && (people.length || !b.sitoutSince)) b.sitoutSince = now;
+    }
+  };
+  topUp();
+  for (let n = 0; n < MAX_BOTS_PER_CALL; n++) {
+    const i = s.toAct;
+    const b = i === null ? null : s.seats[i];
+    const level = b ? botLevelOf(b.userId) : null;
+    if (i === null || !b || !level) {
+      s.botAt = null;
+      break;
+    }
+    if (!s.botAt) s.botAt = now + thinkMs(level);
+    if (now < s.botAt) break;
+    s.botAt = null;
+    const v = botView(s, cfg, i);
+    if (!v) break;
+    const m = decide(level, v);
+    try {
+      act(s, cfg, i, m.action, m.amount, now, fx);
+    } catch {
+      act(s, cfg, i, b.bet >= s.currentBet ? "check" : "fold", 0, now, fx);
+    }
+    tick(s, cfg, now, fx, seed);
+    topUp();
+  }
+}
+
+/** Seat a computer player at a free-chip table. Only someone sitting at the table can call one. */
+export async function addBot(userId: string, tableId: string, seatIdx: number, level: BotLevel) {
+  const def = await getDef(tableId);
+  if (!isFree(def)) throw bad("Bots only play at free-chip tables");
+  return withTable(tableId, (s, cfg, _fx, now) => {
+    if (!s.seats.some((x) => x && x.userId === userId)) throw bad("Sit down first, then call a bot");
+    if (!Number.isInteger(seatIdx) || seatIdx < 0 || seatIdx >= s.seats.length) throw bad("No such seat");
+    if (s.seats[seatIdx]) throw bad("That seat is taken");
+    const taken = new Set(s.seats.map((x) => x?.username));
+    const username = s.seats.map((_, n) => botName(level, n + 1)).find((n) => !taken.has(n))!;
+    const seat = newSeat({
+      userId: `${BOT_PREFIX}${level}:${randomBytes(4).toString("hex")}`,
+      username,
+      avatar: BOT_INFO[level].avatar,
+      level: 0,
+      wallet: "",
+      now,
+      reservedUntil: 0,
+    });
+    seat.status = "active";
+    seat.reservedUntil = null;
+    seat.stack = botBuyin(cfg);
+    s.seats[seatIdx] = seat;
+    return viewFor(s, cfg, userId);
+  });
+}
+
+/** Send a computer player away (it folds if it's in a hand). Anyone seated at the table may. */
+export async function removeBot(userId: string, tableId: string, seatIdx: number) {
+  return withTable(tableId, (s, cfg, fx, now) => {
+    if (!s.seats.some((x) => x && x.userId === userId)) throw bad("You are not seated here");
+    const b = s.seats[seatIdx];
+    if (!b || !isBotId(b.userId)) throw bad("That seat isn't a bot");
+    leave(s, cfg, seatIdx, now, fx);
+    return viewFor(s, cfg, userId);
+  });
 }

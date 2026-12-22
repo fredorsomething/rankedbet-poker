@@ -31,17 +31,6 @@ body {
   font-family: var(--font-rubik), system-ui, sans-serif;
 }
 
-/* subtle starfield like the inspo */
-.stars {
-  background-image:
-    radial-gradient(1px 1px at 20% 30%, rgba(255, 255, 255, 0.18) 50%, transparent 51%),
-    radial-gradient(1px 1px at 70% 80%, rgba(255, 255, 255, 0.12) 50%, transparent 51%),
-    radial-gradient(1px 1px at 40% 70%, rgba(255, 255, 255, 0.1) 50%, transparent 51%),
-    radial-gradient(1px 1px at 85% 20%, rgba(255, 255, 255, 0.14) 50%, transparent 51%),
-    radial-gradient(1px 1px at 55% 45%, rgba(255, 255, 255, 0.08) 50%, transparent 51%);
-  background-size: 380px 380px;
-}
-
 /* component classes sit in a layer so Tailwind utilities (hidden, sizes, colours) can override them */
 @layer components {
   .font-display {
