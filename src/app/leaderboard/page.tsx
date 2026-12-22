@@ -12,6 +12,7 @@ type Row = {
   level: number;
   xp: number;
   netProfit: number;
+  totalWon: number;
   biggestPot: number;
   handsWon: number;
   handsPlayed: number;
@@ -20,14 +21,15 @@ type Row = {
 };
 
 const TABS = [
-  { k: "xp", l: "Level", val: (r: Row) => `${r.xp.toLocaleString()} XP` },
+  { k: "won", l: "Total Won", val: (r: Row) => fmtUsd(r.totalWon) },
   { k: "profit", l: "Profit", val: (r: Row) => fmtUsd(r.netProfit, { sign: true }) },
-  { k: "pot", l: "Biggest Pot", val: (r: Row) => fmtUsd(r.biggestPot) },
+  { k: "xp", l: "Level", val: (r: Row) => `${r.xp.toLocaleString()} XP` },
   { k: "wins", l: "Hands Won", val: (r: Row) => r.handsWon.toLocaleString() },
+  { k: "pot", l: "Biggest Pot", val: (r: Row) => fmtUsd(r.biggestPot) },
 ] as const;
 
 export default function Leaderboard() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["k"]>("xp");
+  const [tab, setTab] = useState<(typeof TABS)[number]["k"]>("won");
   const [rows, setRows] = useState<Row[] | null>(null);
   usePoll(
     async () => {

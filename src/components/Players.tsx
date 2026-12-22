@@ -19,13 +19,10 @@ type Row = {
   owner: boolean;
 };
 
-const LETTERS = ["all", ..."abcdefghijklmnopqrstuvwxyz".split(""), "#"];
-
 /** A–Z directory of every player with search, beside the all-time P&L leaderboard (USDC tables only). */
 export default function Players() {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState(""); // debounced
-  const [letter, setLetter] = useState("all");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
@@ -40,7 +37,6 @@ export default function Players() {
   const url = (after?: string) => {
     const p = new URLSearchParams();
     if (query) p.set("q", query);
-    if (letter !== "all") p.set("letter", letter);
     if (after) p.set("after", after);
     return `/api/players?${p}`;
   };
@@ -59,7 +55,7 @@ export default function Players() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, letter]);
+  }, [query]);
 
   useEffect(() => {
     fetch("/api/players?top=pnl", { cache: "no-store" })
@@ -99,26 +95,9 @@ export default function Players() {
               aria-label="Search players"
             />
           </div>
-          <div className="flex flex-wrap gap-1 mb-3">
-            {LETTERS.map((l) => (
-              <button
-                key={l}
-                onClick={() => {
-                  setLetter(l);
-                  setRows(null);
-                }}
-                className={`min-w-7 h-7 px-1.5 rounded-md text-[13px] font-medium uppercase ${
-                  letter === l ? "bg-white/10 text-white" : "text-muted hover:text-white"
-                }`}
-              >
-                {l === "all" ? "All" : l}
-              </button>
-            ))}
-          </div>
           <div className="text-xs text-muted mb-2">
             {rows ? `${total.toLocaleString()} player${total === 1 ? "" : "s"}` : "Loading…"}
             {query && ` matching “${query}”`}
-            {letter !== "all" && ` starting with ${letter === "#" ? "a number or _" : letter.toUpperCase()}`}
           </div>
           <div className="panel divide-y divide-line">
             {rows?.map((r, i) => {
@@ -127,7 +106,7 @@ export default function Players() {
               const prev = i > 0 ? group(rows[i - 1].username) : null;
               return (
                 <div key={r.username}>
-                  {letter === "all" && !query && first !== prev && <div className="px-4 pt-3 pb-1 font-display text-gold text-lg bg-black/10">{first}</div>}
+                  {!query && first !== prev && <div className="px-4 pt-3 pb-1 font-display text-gold text-lg bg-black/10">{first}</div>}
                   <div className="flex items-center gap-3 px-4 py-2.5">
                     <div className="w-10 h-10 rounded-xl bg-panel2 border border-line flex items-center justify-center shrink-0">
                       <Avatar a={r.avatar} size={22} />

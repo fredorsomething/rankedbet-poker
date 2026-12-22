@@ -104,6 +104,7 @@ async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, p
           hands_played = hands_played + 1,
           hands_won = hands_won + ${wonHand ? 1 : 0},
           net_profit = net_profit + ${net},
+          total_won = coalesce(total_won, 0) + ${p.won},
           total_wagered = total_wagered + ${p.contributed},
           biggest_pot = greatest(biggest_pot, ${p.won}),
           xp = xp + ${xp}

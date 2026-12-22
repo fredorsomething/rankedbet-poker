@@ -216,6 +216,16 @@ create table if not exists kv (
   key text primary key,
   value text not null
 );
+
+-- total USDC won from pots: added empty, filled once from hand history, then kept up by applyEffects
+alter table users add column if not exists total_won bigint;
+update users u set total_won = coalesce((
+  select sum((p->>'won')::bigint)
+  from hands h join poker_tables t on t.id = h.table_id, jsonb_array_elements(h.players) p
+  where coalesce(t.def->>'currency', 'usdc') = 'usdc' and p->>'userId' = u.id
+), 0) where u.total_won is null;
+alter table users alter column total_won set default 0;
+create index if not exists users_total_won_idx on users (total_won desc nulls last);
 `;
 
 export function ensureSchema(): Promise<void> {
