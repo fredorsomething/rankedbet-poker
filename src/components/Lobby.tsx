@@ -177,7 +177,7 @@ function Hero({ onPlay }: { onPlay: () => void }) {
         <source type="image/webp" srcSet={srcset("webp")} sizes="(min-width: 768px) 440px, 100vw" />
         <img
           src="/banner/lobby-1080.webp"
-          alt="RankedBet Poker"
+          alt="rankedbet.com Poker"
           width={2000}
           height={711}
           fetchPriority="high"

@@ -176,7 +176,7 @@ export function useDeposit(onDeposited?: () => void) {
     chainId: GLIDE_CHAIN,
     currencyId: "usd-coin",
     mode: "deposit",
-    appMetadata: { name: "RankedBet" },
+    appMetadata: { name: "rankedbet.com" },
     theme: GLIDE_THEME,
     onSuccess,
   });

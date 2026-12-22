@@ -65,7 +65,6 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
               <span>
                 <b className="text-win font-medium">{fmtUsd(value)}</b> earning
               </span>
-              <span>≈ {fmtUsd(Math.round(value * apy))}/yr</span>
               {idle >= 1_000_000 && (
                 <button
                   className="text-gold hover:underline disabled:opacity-50"
