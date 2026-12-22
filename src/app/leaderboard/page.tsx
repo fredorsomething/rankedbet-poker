@@ -25,7 +25,6 @@ const TABS = [
   { k: "profit", l: "Profit", val: (r: Row) => fmtUsd(r.netProfit, { sign: true }) },
   { k: "xp", l: "Level", val: (r: Row) => `${r.xp.toLocaleString()} XP` },
   { k: "wins", l: "Hands Won", val: (r: Row) => r.handsWon.toLocaleString() },
-  { k: "pot", l: "Biggest Pot", val: (r: Row) => fmtUsd(r.biggestPot) },
 ] as const;
 
 export default function Leaderboard() {

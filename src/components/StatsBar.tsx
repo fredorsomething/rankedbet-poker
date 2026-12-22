@@ -7,7 +7,6 @@ import { SITE } from "@/lib/site";
 import { usePoll } from "./ui";
 import { IconBrandDiscordFilled, IconBrandX, IconTrendingUp } from "@tabler/icons-react";
 
-const ONLINE_MIN = 5;
 type Stats = { online: number; hands: number; biggestPot: number; paidOut: number; earnApy: number | null };
 
 export const STATS_BAR_H = 30;
@@ -35,18 +34,13 @@ export default function StatsBar() {
       style={{ height: STATS_BAR_H }}
       className="border-b border-line bg-[#08090f] text-[12.5px] text-muted flex items-center gap-4 sm:gap-6 px-3 sm:px-5 overflow-hidden"
     >
-      {/* live count only once there's a crowd worth showing; everything else is all-time */}
-      {s && s.online >= ONLINE_MIN && (
-        <span className={item}>
-          <span className="w-2 h-2 rounded-full bg-win shadow-[0_0_6px_#22c55e]" />
-          <b className="text-[#c9cbe0] font-semibold">{s.online.toLocaleString()}</b> online
-        </span>
-      )}
+      {/* live count, then all-time numbers */}
+      <span className={item}>
+        <span className="w-2 h-2 rounded-full bg-win shadow-[0_0_6px_#22c55e]" />
+        <b className="text-[#c9cbe0] font-semibold">{s ? s.online.toLocaleString() : "…"}</b> online
+      </span>
       <span className={item}>
         Hands played <b className="text-[#c9cbe0] font-semibold">{s ? s.hands.toLocaleString() : "…"}</b>
-      </span>
-      <span className={`${item} max-sm:hidden`}>
-        Biggest pot <b className="text-gold font-semibold">{s ? fmtUsd(s.biggestPot) : "…"}</b>
       </span>
       <span className={`${item} max-md:hidden`}>
         Paid out <b className="text-win font-semibold">{s ? fmtUsd(s.paidOut) : "…"}</b>
