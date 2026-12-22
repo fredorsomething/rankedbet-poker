@@ -208,6 +208,10 @@ create table if not exists chat (
   created_at timestamptz not null default now()
 );
 
+-- GIPHY results shared by every server, and the hourly call budget
+create table if not exists gif_cache (key text primary key, data jsonb not null, at timestamptz not null default now());
+create table if not exists gif_budget (hour text primary key, n int not null default 0);
+
 create table if not exists kv (
   key text primary key,
   value text not null

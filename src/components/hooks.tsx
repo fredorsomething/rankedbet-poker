@@ -70,7 +70,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
     setInfo(await api<WalletInfo>("/api/wallet"));
   }, [authenticated, me, api]);
-  usePoll(refresh, 12_000, [authenticated, me?.id, me?.wallet]);
+  usePoll(refresh, 20_000, [authenticated, me?.id, me?.wallet]);
 
   const sign = useSigner();
   const [busy, setBusy] = useState<string | null>(null);

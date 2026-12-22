@@ -1,6 +1,7 @@
 import MultiTable from "@/components/MultiTable";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = { title: "Multi-table" };
+export const metadata = pageMeta("Multi-table", "Play several tables at once.");
 
 export default function Page() {
   return (

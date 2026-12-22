@@ -11,7 +11,10 @@ export function defer(fn: () => Promise<unknown>) {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }

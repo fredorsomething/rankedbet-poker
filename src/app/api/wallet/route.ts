@@ -2,19 +2,19 @@ import { handle, ok } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { tableIds, tableNames } from "@/lib/game";
-import { solBalance, usdcBalance } from "@/lib/solana";
-import { EARN_AVAILABLE, earnPosition, loadReserve, netApy } from "@/lib/earn";
+import { EARN_AVAILABLE, loadReserve, netApy, walletBalances } from "@/lib/earn";
 import type { TableState } from "@/lib/poker/engine";
 
 export const GET = handle(async (req: Request) => {
   const u = await requireUser(req);
   const sql = await db();
-  const [usdc, sol] = u.wallet ? await Promise.all([usdcBalance(u.wallet), solBalance(u.wallet)]) : [0, 0];
+  const bal = u.wallet ? await walletBalances(u.wallet) : { usdc: 0, sol: 0, earn: 0 };
+  const { usdc, sol } = bal;
   const earn = { available: EARN_AVAILABLE, on: !!u.earn_on, value: 0, apy: 0 };
   if (EARN_AVAILABLE) {
     try {
-      const [pos, r] = await Promise.all([u.wallet ? earnPosition(u.wallet) : { value: 0 }, loadReserve(60_000)]);
-      earn.value = pos.value;
+      const r = await loadReserve(60_000);
+      earn.value = bal.earn;
       earn.apy = netApy(r);
     } catch (e) {
       console.error("earn position", e);

@@ -22,7 +22,9 @@ export async function requireUser(req: Request): Promise<UserRow> {
   if (!u) {
     [u] = await sql<UserRow[]>`insert into users (id) values (${id}) on conflict (id) do update set last_seen = now() returning *`;
     if (u.seq <= 100) {
-      [u] = await sql<UserRow[]>`update users set badges = array_append(badges, 'og') where id = ${id} and not ('og' = any(badges)) returning *`.then((r) => (r.length ? r : [u]));
+      [u] = await sql<UserRow[]>`update users set badges = array_append(badges, 'og') where id = ${id} and not ('og' = any(badges)) returning *`.then((r) =>
+        r.length ? r : [u],
+      );
     }
   }
   if (!u.wallet) {
@@ -40,6 +42,10 @@ export function requireProfile(u: UserRow) {
 
 export function isOwner(username: string | null) {
   if (!username) return false;
-  const owners = (process.env.OWNER_USERNAMES || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+  const owners = (process.env.OWNER_USERNAMES || "")
+    .toLowerCase()
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   return owners.includes(username.toLowerCase());
 }

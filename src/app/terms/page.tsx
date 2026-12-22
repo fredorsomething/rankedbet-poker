@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { SITE } from "@/lib/site";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Terms" };
+export const metadata = pageMeta("Terms", "Terms for playing on rankedbet.com.");
 
 const Mail = () => <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 

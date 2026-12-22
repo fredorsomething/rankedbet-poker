@@ -5,12 +5,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { CLUSTER, PRIVY_APP_ID, PRIVY_SOLANA_CHAIN } from "@/lib/config";
 
-const PUBLIC_RPC =
-  process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
-  (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com");
+const PUBLIC_RPC = CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com";
+// The wallet's RPC reads go through our own /api/rpc (the public endpoint blocks browsers, and the
+// provider key stays on the server). Subscriptions aren't used: we broadcast server-side.
+const WALLET_RPC = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || `${typeof window === "undefined" ? "https://rankedbet.com" : window.location.origin}/api/rpc`;
 const solanaRpcs = {
   [PRIVY_SOLANA_CHAIN]: {
-    rpc: createSolanaRpc(PUBLIC_RPC),
+    rpc: createSolanaRpc(WALLET_RPC),
     rpcSubscriptions: createSolanaRpcSubscriptions(PUBLIC_RPC.replace(/^http/, "ws")),
     blockExplorerUrl: "https://solscan.io",
   },

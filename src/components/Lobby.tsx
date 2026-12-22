@@ -61,6 +61,7 @@ export default function Lobby() {
   const [game, setGame] = useState<"all" | Game>("all");
   const [size, setSize] = useState<"all" | "6" | "2">("all");
   const [creating, setCreating] = useState(false);
+  const wide = useWide();
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
 
   useEffect(() => {
@@ -82,16 +83,22 @@ export default function Lobby() {
   const inPlay = all.filter((t) => !isFree(t)).reduce((a, t) => a + t.inPlay, 0);
   const seated = all.reduce((a, t) => a + t.players, 0);
 
+  const privateRooms = <PrivateRooms onCreate={() => (authenticated ? setCreating(true) : login())} onError={(msg) => setToast({ msg, kind: "error" })} />;
+
   return (
     <div className="p-3 sm:p-6 max-w-[1100px] mx-auto">
-      <Hero
-        onPlay={() => {
-          if (!authenticated) return login();
-          // quick seat: the busiest table with a free seat in the current mode
-          const open = all.filter((t) => t.currency === mode && t.players < t.maxSeats).sort((x, y) => y.players - x.players);
-          if (open[0]) router.push(`/table/${open[0].id}`);
-        }}
-      />
+      {/* banner, with private tables beside it from tablet width up */}
+      <div className="grid md:grid-cols-[minmax(0,440px)_1fr] gap-3 mb-4">
+        <Hero
+          onPlay={() => {
+            if (!authenticated) return login();
+            // quick seat: the busiest table with a free seat in the current mode
+            const open = all.filter((t) => t.currency === mode && t.players < t.maxSeats).sort((x, y) => y.players - x.players);
+            if (open[0]) router.push(`/table/${open[0].id}`);
+          }}
+        />
+        {wide && privateRooms}
+      </div>
       <ContinuePlaying />
 
       <div className="flex items-center gap-2 mb-2.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">
@@ -138,23 +145,36 @@ export default function Lobby() {
         <div className="panel py-10 text-center text-muted text-sm">No tables match.</div>
       )}
 
-      <PrivateRooms onCreate={() => (authenticated ? setCreating(true) : login())} onError={(msg) => setToast({ msg, kind: "error" })} />
+      {!wide && <div className="mt-6">{privateRooms}</div>}
       <CreateRoom open={creating} onClose={() => setCreating(false)} defaultCurrency={mode} />
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
     </div>
   );
 }
 
-const BANNER_W = [640, 1080, 1600, 2000];
+const BANNER_W = [640, 1080, 1600];
+
+/** md and up (768px), tracked live. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
 const srcset = (ext: string) => BANNER_W.map((w) => `/banner/lobby-${w}.${ext} ${w}w`).join(", ");
 
 /** Lobby banner with a Play now button on its lower left. AVIF with a WebP fallback, sized to the screen. */
 function Hero({ onPlay }: { onPlay: () => void }) {
   return (
-    <div className="hero relative mb-4 overflow-hidden rounded-2xl border border-line bg-[#2a1160]" style={{ aspectRatio: "2000 / 711" }}>
+    <div className="hero relative overflow-hidden rounded-xl border border-line bg-[#2a1160] self-start" style={{ aspectRatio: "2000 / 711" }}>
       <picture>
-        <source type="image/avif" srcSet={srcset("avif")} sizes="(min-width: 1100px) 1052px, 100vw" />
-        <source type="image/webp" srcSet={srcset("webp")} sizes="(min-width: 1100px) 1052px, 100vw" />
+        <source type="image/avif" srcSet={srcset("avif")} sizes="(min-width: 768px) 440px, 100vw" />
+        <source type="image/webp" srcSet={srcset("webp")} sizes="(min-width: 768px) 440px, 100vw" />
         <img
           src="/banner/lobby-1080.webp"
           alt="RankedBet Poker"
@@ -306,11 +326,12 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
   };
 
   return (
-    <section className="mt-6">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2 flex items-center gap-1.5">
-        <IconLock size={14} /> Private tables
-      </h2>
-      <div className="panel p-3 flex flex-col sm:flex-row gap-2">
+    <section className="panel p-3 flex flex-col gap-2.5 min-w-0">
+      <div className="flex items-center gap-1.5 text-sm font-semibold">
+        <IconLock size={15} className="text-muted" /> Private tables
+        <span className="text-muted font-normal text-xs ml-1 max-lg:hidden">Play with friends by link or code</span>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-2">
         <button className="btn btn-violet shrink-0" onClick={onCreate}>
           <IconPlus size={16} stroke={2.4} /> Create table
         </button>
@@ -330,7 +351,7 @@ function PrivateRooms({ onCreate, onError }: { onCreate: () => void; onError: (m
         </form>
       </div>
       {rooms.length > 0 && (
-        <div className="panel overflow-hidden mt-2">
+        <div className="rounded-lg border border-line overflow-y-auto max-h-[96px] no-scrollbar">
           {rooms.map((r) => (
             <div key={r.id} className="flex items-center gap-3 px-3 sm:px-4 py-2.5 border-b border-line last:border-b-0">
               <Link href={`/table/${r.id}`} className="min-w-0 flex-1">

@@ -234,34 +234,44 @@ export default function ChatSidebar() {
 }
 
 /** GIPHY search popover above the chat input: trending until you type. */
+// results already fetched this visit, so retyping a search costs nothing
+const gifMemo = new Map<string, Gif[]>();
+
 function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClose: () => void }) {
+  const { api } = useApp();
   const [q, setQ] = useState("");
   const [gifs, setGifs] = useState<Gif[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // one-letter searches wait for more typing; trending shows meanwhile
+  const term = q.trim().toLowerCase().replace(/\s+/g, " ");
+  const key = term.length >= 2 ? term : "";
 
   useEffect(() => {
     let live = true;
+    const memo = gifMemo.get(key);
     const t = setTimeout(
       () => {
-        fetch(`/api/gifs?q=${encodeURIComponent(q.trim())}`)
-          .then(async (r) => {
-            const j = await r.json();
+        if (memo) {
+          setErr(null);
+          setGifs(memo);
+          return;
+        }
+        api<{ gifs: Gif[] }>(`/api/gifs?q=${encodeURIComponent(key)}`)
+          .then((j) => {
+            gifMemo.set(key, j.gifs);
             if (!live) return;
-            if (!r.ok) setErr(j.error || "GIF search failed");
-            else {
-              setErr(null);
-              setGifs(j.gifs);
-            }
+            setErr(null);
+            setGifs(j.gifs);
           })
-          .catch(() => live && setErr("GIF search failed"));
+          .catch((e) => live && setErr((e as Error).message || "GIF search failed"));
       },
-      q ? 300 : 0,
+      memo || !key ? 0 : 650,
     );
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [key, api]);
 
   return (
     <div className="absolute left-3 right-3 bottom-full mb-2 z-20 rounded-xl border border-line bg-[#12131d] shadow-2xl flex flex-col h-[340px] max-h-[60dvh]">

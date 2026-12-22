@@ -71,4 +71,3 @@ export async function privySignSolanaTransaction(walletId: string, txBase64: str
   if (!signed) throw new Error("Privy signing returned no transaction");
   return signed;
 }
-

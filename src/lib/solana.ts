@@ -138,6 +138,15 @@ export async function solBalance(owner: string): Promise<number> {
   return connection().getBalance(new PublicKey(owner), "confirmed");
 }
 
+let gasCache: { at: number; v: number } | null = null;
+/** The escrow's SOL (it pays every fee), re-read at most once a minute. */
+export async function escrowSol(): Promise<number> {
+  if (gasCache && Date.now() - gasCache.at < 60_000) return gasCache.v;
+  const v = await solBalance((await escrow()).address.toBase58());
+  gasCache = { at: Date.now(), v };
+  return v;
+}
+
 /**
  * A transaction the user signs while the escrow pays the fee. Returns the unsigned
  * transaction for the user to sign and the exact message we expect back.

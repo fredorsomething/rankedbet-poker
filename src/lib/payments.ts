@@ -23,6 +23,7 @@ import {
   escrow,
   isValidAddress,
   signatureOutcome,
+  escrowSol,
   solBalance,
   usdcBalance,
 } from "./solana";
@@ -39,7 +40,7 @@ export async function prepareBuyIn(u: Profile, tableId: string, seatIdx: number,
   const bal = await spendable(u.wallet);
   if (bal.total < amount) throw bad(`Not enough USDC in your wallet (have $${(bal.total / 1e6).toFixed(2)}). Deposit first.`);
   const e = await escrow();
-  const gas = await solBalance(e.address.toBase58());
+  const gas = await escrowSol();
   if (gas < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
 
   await withTable(tableId, (s, cfg, _fx, now) => reserveSeatIn(s, cfg, u, seatIdx, amount, now));
@@ -218,7 +219,7 @@ export async function prepareEarn(u: Profile, kind: "deposit" | "withdraw", amou
     select count(*)::int as n from earn_txs where user_id = ${u.id} and status <> 'created' and created_at > now() - interval '1 hour'`;
   if (n >= 30) throw bad("Too many savings moves this hour. Try again later.");
   const e = await escrow();
-  const gas = await solBalance(e.address.toBase58());
+  const gas = await escrowSol();
   if (gas < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
   const owner = new PublicKey(u.wallet);
   const bal = await spendable(u.wallet);
@@ -363,7 +364,18 @@ export async function reconcile(force = false) {
 
 /* =========================== TRANSPARENCY =========================== */
 
-export async function reserves() {
+let reservesCache: { at: number; v: Promise<Awaited<ReturnType<typeof readReserves>>> } | null = null;
+/** Public reserves snapshot, shared for 30s (two RPC reads behind it). */
+export function reserves() {
+  if (!reservesCache || Date.now() - reservesCache.at > 30_000) {
+    const v = readReserves();
+    reservesCache = { at: Date.now(), v };
+    v.catch(() => (reservesCache = null));
+  }
+  return reservesCache.v;
+}
+
+async function readReserves() {
   const sql = await db();
   const e = await escrow();
   // every USDC table, private rooms included, counts towards what the escrow owes

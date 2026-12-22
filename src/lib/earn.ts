@@ -7,7 +7,7 @@ import {
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { CLUSTER, USDC_MINT } from "./config";
-import { connection } from "./solana";
+import { ata, connection } from "./solana";
 
 /*
  * Earn = Kamino Lend, USDC reserve of Kamino's main market (Solana mainnet).
@@ -392,9 +392,40 @@ export async function fundingIxs(owner: PublicKey, payer: PublicKey, amount: num
   return { ixs: await redeemIxs(owner, payer, ctokens, fee), fromEarn: short };
 }
 
-/** Spendable = wallet USDC + savings. */
+export type Balances = { sol: number; usdc: number; ctokens: bigint; earn: number };
+const balCache = new Map<string, { at: number; p: Promise<Balances> }>();
+/** u64 amount of an SPL token account (offset 64), 0 if the account doesn't exist. */
+const tokenAmount = (data: Buffer | undefined) => (data && data.length >= 72 ? data.readBigUInt64LE(64) : BigInt(0));
+
+/**
+ * A wallet's SOL, USDC and savings in a single RPC call (getMultipleAccounts on the wallet, its USDC
+ * account and its kUSDC account). Shared for a few seconds so polling clients don't each hit the RPC.
+ */
+export function walletBalances(owner: string, maxAgeMs = 4_000): Promise<Balances> {
+  const hit = balCache.get(owner);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.p;
+  const p = (async () => {
+    const pk = new PublicKey(owner);
+    const r = EARN_AVAILABLE ? await loadReserve(60_000).catch(() => null) : null;
+    const keys = r ? [pk, ata(pk), ctokenAta(r, pk)] : [pk, ata(pk)];
+    const accs = await connection().getMultipleAccountsInfo(keys, "confirmed");
+    const ctokens = r ? tokenAmount(accs[2]?.data) : BigInt(0);
+    const fee = r && ctokens > BigInt(0) ? await yieldFee(owner, r, ctokens).catch(() => 0) : 0;
+    return {
+      sol: accs[0]?.lamports ?? 0,
+      usdc: Number(tokenAmount(accs[1]?.data)),
+      ctokens,
+      earn: r ? Math.max(0, Number(ctokensToUsdc(r, ctokens)) - fee) : 0,
+    };
+  })();
+  balCache.set(owner, { at: Date.now(), p });
+  p.catch(() => balCache.delete(owner));
+  if (balCache.size > 1000) balCache.delete(balCache.keys().next().value!);
+  return p;
+}
+
+/** Spendable = wallet USDC + savings. Always read fresh: it gates buy-ins, tips and withdrawals. */
 export async function spendable(owner: string) {
-  const { usdcBalance } = await import("./solana");
-  const [usdc, pos] = await Promise.all([usdcBalance(owner), earnPosition(owner).catch(() => ({ ctokens: BigInt(0), value: 0 }))]);
-  return { usdc, earn: pos.value, ctokens: pos.ctokens, total: usdc + pos.value };
+  const b = await walletBalances(owner, 0);
+  return { usdc: b.usdc, earn: b.earn, ctokens: b.ctokens, total: b.usdc + b.earn };
 }

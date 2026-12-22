@@ -429,6 +429,12 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                           Pot <Money v={view.pot} />
                         </div>
                       )}
+                      {/* shown above the board so it never sits on the watermark below it */}
+                      {view?.phase === "waiting" && (
+                        <div className="bg-black/35 rounded-full px-3.5 py-0.5 text-white/75 text-sm font-semibold whitespace-nowrap">
+                          {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Next hand starting…"}
+                        </div>
+                      )}
                     </div>
                     <div className="flex gap-1.5 h-[66px]">
                       {Array.from({ length: 5 }).map((_, j) => {
@@ -447,11 +453,6 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                               {w.hand && <span className="text-white/80 font-sans text-xs"> · {w.hand}</span>}
                             </div>
                           ))}
-                        </div>
-                      )}
-                      {view?.phase === "waiting" && (
-                        <div className="absolute top-1 text-white/70 text-sm font-semibold whitespace-nowrap">
-                          {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Next hand starting…"}
                         </div>
                       )}
                     </div>

@@ -418,8 +418,8 @@ html.locked body {
   font-family: var(--font-rubik);
   font-weight: 700;
   letter-spacing: 0.02em;
-  font-size: max(11px, 1.9cqw);
-  padding: max(6px, 1.15cqw) max(14px, 3cqw);
+  font-size: max(12px, 2.7cqw);
+  padding: max(7px, 1.5cqw) max(15px, 3.6cqw);
   border-radius: max(8px, 1cqw);
   color: #2a1700;
   background: linear-gradient(180deg, #ffc94d, #f5a524);

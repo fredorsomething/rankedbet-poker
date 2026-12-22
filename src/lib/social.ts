@@ -2,7 +2,7 @@ import "server-only";
 import { bad } from "./api";
 import { db, type UserRow } from "./db";
 import { spendable } from "./earn";
-import { broadcastAndConfirm, buildUserTransfer, cosignAndSend, escrow, signatureOutcome, solBalance } from "./solana";
+import { broadcastAndConfirm, buildUserTransfer, cosignAndSend, escrowSol, signatureOutcome } from "./solana";
 
 type Profile = UserRow & { username: string; wallet: string };
 
@@ -36,8 +36,7 @@ export async function prepareTip(u: Profile, toUsername: string, amount: number)
   if (n >= TIPS_PER_HOUR) throw bad("Tip limit reached. Try again in a bit.");
   const bal = await spendable(u.wallet);
   if (bal.total < amount) throw bad(`Not enough USDC (you have $${(bal.total / 1e6).toFixed(2)}).`);
-  const e = await escrow();
-  if ((await solBalance(e.address.toBase58())) < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
+  if ((await escrowSol()) < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
   const t = await buildUserTransfer(u.wallet, to.wallet, amount);
   const [row] = await sql<{ id: string }[]>`
     insert into tips (from_id, to_id, to_wallet, amount, message, last_valid_height)
