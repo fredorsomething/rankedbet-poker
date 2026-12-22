@@ -34,7 +34,7 @@ create table if not exists users (
   id text primary key,
   seq bigserial,
   username text unique,
-  avatar text not null default '🃏',
+  avatar text not null default 'cards',
   wallet text,
   xp bigint not null default 0,
   hands_played bigint not null default 0,
@@ -114,6 +114,7 @@ alter table users add column if not exists earn_on boolean not null default fals
 alter table users add column if not exists earn_units double precision;
 create table if not exists earn_index (id int primary key, idx double precision not null, apy double precision not null, at timestamptz not null);
 alter table earn_txs add column if not exists fee bigint not null default 0;
+alter table users alter column avatar set default 'cards';
 
 create table if not exists earn_txs (
   id uuid primary key default gen_random_uuid(),

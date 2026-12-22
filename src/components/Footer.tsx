@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { TABLES } from "@/lib/config";
 import { SITE } from "@/lib/site";
 import { DiscordIcon, XIcon } from "./StatsBar";
+import { IconMail, IconSpadeFilled } from "@tabler/icons-react";
 
 const PAY = ["VISA", "Mastercard", "Apple Pay", "Solana", "USDC", "Tether", "Ethereum", "Bitcoin", "Base"];
 
@@ -43,19 +44,21 @@ export default function Footer() {
         <div className="grid gap-10 lg:grid-cols-[1.1fr_2fr]">
           <div>
             <Link href="/" className="inline-flex items-center gap-2">
-              <span className="text-3xl">♠️</span>
+              <span className="grid place-items-center w-10 h-10 rounded-xl bg-gold text-[#1a1204] shadow-[0_2px_0_#9a6c00]">
+                <IconSpadeFilled size={24} />
+              </span>
               <span className="font-display text-[34px] text-white tracking-wide">
                 RANKED<span className="text-gold">BET</span>
               </span>
             </Link>
             <p className="text-muted mt-4 text-[15px]">The no-rake poker room on Solana.</p>
             <p className="text-muted mt-4 text-sm leading-relaxed max-w-sm">
-              RankedBet is a peer-to-peer poker room{SITE.operator.toLowerCase() !== SITE.name.toLowerCase() ? ` operated by ${SITE.operator}` : ""}. Players compete against each
-              other, never against the house, and balances stay in each player&apos;s own embedded wallet.
+              RankedBet is a peer-to-peer poker room{SITE.operator.toLowerCase() !== SITE.name.toLowerCase() ? ` operated by ${SITE.operator}` : ""}. Players
+              compete against each other, never against the house, and balances stay in each player&apos;s own embedded wallet.
               {SITE.address && <span className="block mt-3">{SITE.address}</span>}
             </p>
             <a href={`mailto:${SITE.email}`} className="inline-flex items-center gap-2 text-muted hover:text-white text-sm mt-4">
-              <span>✉️</span>
+              <IconMail size={17} />
               {SITE.email}
             </a>
           </div>
@@ -80,9 +83,9 @@ export default function Footer() {
               ))}
             </Col>
             <Col title="Additional">
-              <A href="/rewards">🎁 Daily Rewards</A>
+              <A href="/rewards">Daily Rewards</A>
               <A href="/leaderboard">Leaderboard</A>
-              <A href="/wallet">🌱 Earn on Balance</A>
+              <A href="/wallet">Earn on Balance</A>
               <A href="/wallet">Wallet</A>
             </Col>
             {(SITE.socials.x || SITE.socials.discord) && (
@@ -117,7 +120,9 @@ export default function Footer() {
         <div className="mt-8 flex flex-col lg:flex-row items-center gap-3 lg:gap-6 text-[13px] text-muted text-center">
           <span className="whitespace-nowrap">© {SITE.name} 2026. All rights reserved.</span>
           <span className="lg:mx-auto flex items-center gap-2 text-left">
-            <span className="shrink-0 inline-grid place-items-center w-6 h-6 rounded-full border border-[#2775ca] text-[#5b9ae8] text-[10px] font-bold">18+</span>
+            <span className="shrink-0 inline-grid place-items-center w-6 h-6 rounded-full border border-[#2775ca] text-[#5b9ae8] text-[10px] font-bold">
+              18+
+            </span>
             <span>
               By accessing this site you confirm that <b className="text-white">you are over 18</b> and allowed to play where you live.
             </span>

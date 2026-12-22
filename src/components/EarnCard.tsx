@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { useWallet } from "./hooks";
+import { IconCheck, IconTrendingUp } from "@tabler/icons-react";
 
 type ToastFn = (t: { msg: string; kind: "ok" | "error" }) => void;
 
@@ -34,7 +35,7 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
         await earn.setOn(true);
         if (idle >= 1_000_000) {
           const r = await earn.move("deposit");
-          onToast({ msg: `Earning ${pct}% on ${fmtUsd(r.amount)} 🌱`, kind: "ok" });
+          onToast({ msg: `Earning ${pct}% on ${fmtUsd(r.amount)}`, kind: "ok" });
         } else {
           onToast({ msg: "Savings on. New deposits and cash-outs will start earning.", kind: "ok" });
         }
@@ -53,7 +54,9 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
     <div className={`panel p-5 relative overflow-hidden ${on ? "border-win/50" : ""}`}>
       <div className={`absolute inset-0 pointer-events-none bg-gradient-to-r ${on ? "from-win/15" : "from-win/5"} to-transparent`} />
       <div className="relative flex flex-col md:flex-row md:items-center gap-4">
-        <div className="text-5xl">🌱</div>
+        <div className="grid place-items-center w-16 h-16 rounded-2xl bg-win/15 border border-win/40 text-win shrink-0">
+          <IconTrendingUp size={34} stroke={2} />
+        </div>
         <div className="flex-1">
           <div className="font-display text-2xl">
             Earn <span className="text-win">{pct}% APY</span> on your idle balance
@@ -103,7 +106,7 @@ export default function EarnCard({ onToast }: { onToast: ToastFn }) {
           <span
             className={`absolute top-1/2 -translate-y-1/2 w-[36px] h-[36px] rounded-full bg-white shadow-lg transition-all grid place-items-center text-sm font-bold text-win ${on ? "left-[48px]" : "left-[4px]"}`}
           >
-            {busy ? "…" : on ? "✓" : ""}
+            {busy ? "…" : on ? <IconCheck size={18} stroke={3} /> : null}
           </span>
           <span className={`absolute top-1/2 -translate-y-1/2 font-display text-sm ${on ? "left-3 text-white" : "right-3 text-muted"}`}>
             {on ? "ON" : "OFF"}

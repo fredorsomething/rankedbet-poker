@@ -12,14 +12,32 @@ import { ChipIcon } from "./FreeChips";
 import { MyTablesButton } from "./MyTables";
 import { UsdcIcon } from "./Usdc";
 import { useSettings } from "./Settings";
+import {
+  IconCards,
+  IconGift,
+  IconLayoutGrid,
+  IconLogout,
+  IconPlus,
+  IconSettings,
+  IconShieldCheck,
+  IconSpadeFilled,
+  IconTrendingUp,
+  IconTrophy,
+  IconUser,
+  IconUsers,
+  IconWallet,
+} from "@tabler/icons-react";
+import { Avatar } from "./icons";
 
 const NAV = [
-  { href: "/", label: "Lobby", icon: "🃏" },
-  { href: "/leaderboard", label: "Leaderboard", icon: "🏆" },
-  { href: "/players", label: "Players", icon: "👥" },
-  { href: "/rewards", label: "Rewards", icon: "🎁" },
-  { href: "/fairness", label: "Fairness", icon: "🛡️" },
+  { href: "/", label: "Lobby", icon: IconCards },
+  { href: "/leaderboard", label: "Leaderboard", icon: IconTrophy },
+  { href: "/players", label: "Players", icon: IconUsers },
+  { href: "/rewards", label: "Rewards", icon: IconGift },
+  { href: "/fairness", label: "Fairness", icon: IconShieldCheck },
 ];
+
+const item = "flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-panel2";
 
 export default function TopNav() {
   const { ready, authenticated, me, login, logout } = useApp();
@@ -33,7 +51,9 @@ export default function TopNav() {
   return (
     <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
       <Link href="/" className="flex items-center gap-2 shrink-0">
-        <span className="text-2xl">♠️</span>
+        <span className="grid place-items-center w-9 h-9 rounded-xl bg-gold text-[#1a1204] shadow-[0_2px_0_#9a6c00]">
+          <IconSpadeFilled size={22} />
+        </span>
         <span
           className={`${authenticated ? "max-[480px]:hidden" : ""} font-display text-2xl sm:text-[28px] tracking-wide text-white drop-shadow-[0_2px_0_rgba(0,0,0,.6)]`}
         >
@@ -47,10 +67,10 @@ export default function TopNav() {
             <Link
               key={n.href}
               href={n.href}
-              className={`relative font-display text-[15px] px-3.5 py-2 rounded-xl border ${active ? "border-gold/70 bg-gold/10 text-white" : "border-transparent bg-panel2 text-[#c9cbe0] hover:text-white"}`}
+              className={`relative flex items-center font-display text-[15px] px-3.5 py-2 rounded-xl border ${active ? "border-gold/70 bg-gold/10 text-white" : "border-transparent bg-panel2 text-[#c9cbe0] hover:text-white"}`}
               title={n.label}
             >
-              <span className="xl:mr-1.5">{n.icon}</span>
+              <n.icon size={19} stroke={1.8} className="xl:mr-1.5" />
               <span className="hidden xl:inline">{n.label}</span>
               {n.href === "/rewards" && canClaim && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500" />}
             </Link>
@@ -62,9 +82,9 @@ export default function TopNav() {
           type="button"
           onClick={openSettings}
           title="Settings"
-          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-xl bg-panel2 border border-line hover:border-[#3a3f58] text-[17px]"
+          className="max-sm:hidden grid place-items-center w-[38px] h-[38px] rounded-xl bg-panel2 border border-line hover:border-[#3a3f58] text-[#c9cbe0] hover:text-white"
         >
-          ⚙️
+          <IconSettings size={19} stroke={1.8} />
         </button>
         {ready && authenticated && me ? (
           <>
@@ -85,8 +105,8 @@ export default function TopNav() {
               <UsdcIcon className="text-lg" />
               <span className="font-display text-lg text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
-                <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-xs font-bold text-win -ml-1">
-                  🌱
+                <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-win -ml-1">
+                  <IconTrendingUp size={15} stroke={2.2} />
                 </span>
               )}
             </Link>
@@ -97,7 +117,7 @@ export default function TopNav() {
               disabled={!deposit.ready}
               onClick={() => deposit.ready && deposit.open()}
             >
-              <span className="sm:hidden">+</span>
+              <IconPlus size={16} stroke={2.6} className="sm:hidden" />
               <span className="max-sm:hidden">Deposit</span>
             </button>
             <div className="relative">
@@ -105,34 +125,34 @@ export default function TopNav() {
                 onClick={() => setMenu((v) => !v)}
                 className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-xl px-1.5 sm:px-2 py-1.5"
               >
-                <span className="text-xl">{me.avatar}</span>
+                <Avatar a={me.avatar} size={22} />
                 <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />
               </button>
               {menu && (
                 <div className="absolute right-0 mt-2 w-48 panel p-1.5 shadow-2xl" onMouseLeave={() => setMenu(false)}>
                   {me.username && (
-                    <Link onClick={() => setMenu(false)} href={`/u/${me.username}`} className="block px-3 py-2 rounded-lg hover:bg-panel2">
-                      👤 Profile
+                    <Link onClick={() => setMenu(false)} href={`/u/${me.username}`} className={item}>
+                      <IconUser size={17} /> Profile
                     </Link>
                   )}
-                  <Link onClick={() => setMenu(false)} href="/wallet" className="block px-3 py-2 rounded-lg hover:bg-panel2">
-                    💰 Wallet
+                  <Link onClick={() => setMenu(false)} href="/wallet" className={item}>
+                    <IconWallet size={17} /> Wallet
                   </Link>
-                  <Link onClick={() => setMenu(false)} href="/multi" className="block px-3 py-2 rounded-lg hover:bg-panel2">
-                    ⊞ Multi-table
+                  <Link onClick={() => setMenu(false)} href="/multi" className={item}>
+                    <IconLayoutGrid size={17} /> Multi-table
                   </Link>
                   <button
                     onClick={() => {
                       setMenu(false);
                       openSettings();
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2"
+                    className={`w-full text-left ${item}`}
                   >
-                    ⚙️ Settings
+                    <IconSettings size={17} /> Settings
                   </button>
                   {NAV.map((n) => (
-                    <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className="md:hidden block px-3 py-2 rounded-lg hover:bg-panel2">
-                      {n.icon} {n.label}
+                    <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className={`md:hidden ${item}`}>
+                      <n.icon size={17} /> {n.label}
                     </Link>
                   ))}
                   <button
@@ -140,9 +160,9 @@ export default function TopNav() {
                       setMenu(false);
                       void logout();
                     }}
-                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-panel2 text-red-400"
+                    className={`w-full text-left ${item} text-red-400`}
                   >
-                    ⎋ Sign out
+                    <IconLogout size={17} /> Sign out
                   </button>
                 </div>
               )}

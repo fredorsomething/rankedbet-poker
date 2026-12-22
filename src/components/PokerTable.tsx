@@ -12,6 +12,8 @@ import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import { PRESETS, useSettings } from "./Settings";
 import { Usdc, UsdcIcon, UsdcPair } from "./Usdc";
 import { CARD_DIMS, Modal, PlayingCard, RankTag, Toast, useNow, usePoll, useSize } from "./ui";
+import { IconArrowLeft, IconArrowRight, IconCheck, IconHistory, IconLayoutGrid, IconMessageCircle, IconSettings, IconX } from "@tabler/icons-react";
+import { Avatar } from "./icons";
 
 type Resp = { view: TableView; serverTime: number };
 type Seat = NonNullable<TableView["seats"][number]>;
@@ -197,7 +199,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
         // free chips: no transaction to sign, you're seated straight away
         await api(`/api/tables/${def.id}/buyin`, { method: "POST", json: { seat, amount } });
         setBuyinSeat(null);
-        setToast({ msg: "You're in. Good luck! 🍀", kind: "ok" });
+        setToast({ msg: "You're in. Good luck!", kind: "ok" });
         void load();
         void refreshMe();
         void myTables.refresh();
@@ -214,7 +216,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
         json: { depositId: prep.depositId, signedTransaction: signed },
       });
       setBuyinSeat(null);
-      setToast({ msg: r.seated ? "You're in. Good luck! 🍀" : "Seat was taken, so your buy-in was refunded", kind: r.seated ? "ok" : "error" });
+      setToast({ msg: r.seated ? "You're in. Good luck!" : "Seat was taken, so your buy-in was refunded", kind: r.seated ? "ok" : "error" });
       void load();
       void refreshWallet();
       void myTables.refresh();
@@ -291,7 +293,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
   useEffect(() => {
     if (tile || !myTurn) return;
     const prev = document.title;
-    document.title = `🟡 Your turn · ${def.name}`;
+    document.title = `(Your turn) ${def.name}`;
     return () => {
       document.title = prev;
     };
@@ -358,7 +360,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
               {leaveBtn}
               {onClose && (
                 <button className="icon-btn !h-6 !min-w-6 !px-1.5 text-xs" onClick={onClose} title="Remove from this view">
-                  ✕
+                  <IconX size={13} stroke={2.4} />
                 </button>
               )}
             </div>
@@ -367,7 +369,8 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
           <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 h-11 shrink-0 border-b border-line/60">
             {variant === "page" && (
               <Link href="/" className="icon-btn" title="Back to the lobby">
-                ←<span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
+                <IconArrowLeft size={17} />
+                <span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
               </Link>
             )}
             <div className="min-w-0">
@@ -383,17 +386,17 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
             </div>
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button className="icon-btn xl:hidden" onClick={() => setShowLog(true)} title="Hand log and fairness">
-                📜
+                <IconHistory size={18} stroke={1.8} />
               </button>
               <button className="icon-btn" onClick={openSettings} title="Settings">
-                ⚙️
+                <IconSettings size={18} stroke={1.8} />
               </button>
               <button className="icon-btn" onClick={() => window.dispatchEvent(new Event("rb:toggleChat"))} title="Chat">
-                💬
+                <IconMessageCircle size={18} stroke={1.8} />
               </button>
               {variant === "page" && (
                 <Link href="/multi" className="icon-btn max-sm:hidden" title="Multi-table: play several tables at once">
-                  ⊞
+                  <IconLayoutGrid size={18} stroke={1.8} />
                 </Link>
               )}
               {leaveBtn}
@@ -594,11 +597,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                                 <span
                                   className={`shrink-0 w-3.5 h-3.5 rounded-[4px] border-2 grid place-items-center ${on ? "border-gold bg-gold" : "border-white/35"}`}
                                 >
-                                  {on && (
-                                    <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none" aria-hidden>
-                                      <path d="M2 6.5 5 9l5-6" stroke="#2a1a00" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                                    </svg>
-                                  )}
+                                  {on && <IconCheck size={11} stroke={3.4} className="text-[#2a1a00]" />}
                                 </span>
                                 <span className="truncate">{label}</span>
                               </button>
@@ -621,7 +620,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                       ) : (
                         <>
                           You have <b className="text-white">{info ? <Usdc v={spendableOf(info)} /> : "…"}</b> USDC.{" "}
-                          <DepositLink className="text-gold hover:underline">Deposit →</DepositLink>
+                          <DepositLink className="text-gold hover:underline">Deposit</DepositLink>
                         </>
                       )}
                     </div>
@@ -703,7 +702,7 @@ function HandLog({ view, defId }: { view: TableView | null; defId: string }) {
           </div>
         )}
         <Link href={`/fairness?table=${defId}`} className="text-gold hover:underline">
-          Verify hands →
+          Verify hands <IconArrowRight size={13} className="inline align-[-2px]" />
         </Link>
       </div>
     </>
@@ -727,7 +726,7 @@ function FlipCard({ card, size, flip, delay = 0, dim = false }: { card: string; 
   );
 }
 
-/** Inline "Claim today's free chips →" link, or when it's next available. */
+/** Inline "Claim today's free chips" link, or when it's next available. */
 function ClaimLink({ onResult }: { onResult: (msg: string, kind: "ok" | "error") => void }) {
   const { claimable, claim, busy } = useFreeChips();
   if (!claimable) return <span>More free chips at midnight UTC.</span>;
@@ -744,7 +743,7 @@ function ClaimLink({ onResult }: { onResult: (msg: string, kind: "ok" | "error")
         }
       }}
     >
-      {busy ? "Claiming…" : "Claim today's free chips →"}
+      {busy ? "Claiming…" : "Claim today's free chips"}
     </button>
   );
 }
@@ -820,7 +819,7 @@ function SeatView({
         }`}
       >
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-[14px] leading-none shrink-0">{s.avatar}</span>
+          <Avatar a={s.avatar} size={14} />
           <span className="font-semibold text-[12.5px] leading-tight truncate">{s.username}</span>
         </div>
         <div className="font-display text-gold text-[15px] leading-none mt-1 truncate">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</div>
@@ -1112,7 +1111,7 @@ function BuyInModal({
   );
 }
 
-/** Opens the Glide deposit modal (any token / card → USDC in the player's wallet). */
+/** Opens the Glide deposit modal (any token or card, to USDC in the player's wallet). */
 function DepositLink({ className, children, onOpen }: { className: string; children: React.ReactNode; onOpen?: () => void }) {
   const deposit = useDeposit();
   return (

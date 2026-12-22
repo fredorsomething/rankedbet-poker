@@ -3,18 +3,14 @@
 import { useCallback, useState } from "react";
 import { DAILY_CHIPS, fmtChips } from "@/lib/config";
 import { useApp } from "./Providers";
+import { IconPokerChip } from "@tabler/icons-react";
 
-/** A little poker chip, used wherever an amount is in free chips instead of USDC. */
+/** A poker chip, used wherever an amount is in free chips instead of USDC. Sized by font size. */
 export function ChipIcon({ className = "" }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={`inline-block shrink-0 w-[0.95em] h-[0.95em] rounded-full bg-[#8b5cf6] border-[0.17em] border-dashed border-white/85 shadow-[0_0_0_1px_#4b25a6,inset_0_0_0_0.1em_#6d3ee0] align-[-0.12em] ${className}`}
-    />
-  );
+  return <IconPokerChip aria-hidden stroke={2.2} className={`inline-block shrink-0 w-[1.1em] h-[1.1em] text-[#a78bfa] align-[-0.18em] ${className}`} />;
 }
 
-/** "🟣 1,000": an amount of free chips with the chip icon. */
+/** "1,000" with the chip icon: an amount of free chips with the chip icon. */
 export function Chips({ v, sign = false, className = "" }: { v: number; sign?: boolean; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-1 ${className}`}>
@@ -24,7 +20,7 @@ export function Chips({ v, sign = false, className = "" }: { v: number; sign?: b
   );
 }
 
-/** A pair like blinds or a buy-in range, with one chip icon: "🟣 5/10". */
+/** A pair like blinds or a buy-in range, with one chip icon, e.g. "5/10". */
 export function ChipsPair({ a, b, sep = "/", className = "" }: { a: number; b: number; sep?: string; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-1 ${className}`}>
@@ -89,7 +85,7 @@ export function FreeChipsCard({ onResult, compact = false }: { onResult?: (msg: 
           </div>
         </div>
         <button className="btn btn-violet text-lg !px-6 shrink-0" disabled={busy || (signedIn && (!claimable || !me?.username))} onClick={go}>
-          {!signedIn ? "Sign in to claim" : busy ? "Claiming…" : claimable ? `Claim ${fmtChips(DAILY_CHIPS)}` : "Claimed today ✓"}
+          {!signedIn ? "Sign in to claim" : busy ? "Claiming…" : claimable ? `Claim ${fmtChips(DAILY_CHIPS)}` : "Claimed today"}
         </button>
       </div>
     </div>

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmtUsd } from "@/lib/config";
 import { LevelShield, PlayerName } from "./ui";
+import { IconArrowRight, IconChartLine, IconSearch, IconStarFilled, IconUsers } from "@tabler/icons-react";
+import { Avatar, Place } from "./icons";
 
 type Row = {
   username: string;
@@ -18,7 +20,6 @@ type Row = {
 };
 
 const LETTERS = ["all", ..."abcdefghijklmnopqrstuvwxyz".split(""), "#"];
-const medal = ["🥇", "🥈", "🥉"];
 
 /** A–Z directory of every player with search, beside the all-time P&L leaderboard (USDC tables only). */
 export default function Players() {
@@ -80,14 +81,16 @@ export default function Players() {
 
   return (
     <div className="p-4 sm:p-6 max-w-[1300px] mx-auto">
-      <h1 className="font-display text-4xl mb-1">👥 Players</h1>
+      <h1 className="font-display text-4xl mb-1 flex items-center gap-3">
+        <IconUsers size={36} stroke={1.8} className="text-violet shrink-0" /> Players
+      </h1>
       <p className="text-muted mb-5">Everyone at RankedBet, A to Z. Search for anyone by name.</p>
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
         {/* directory */}
         <div>
           <div className="relative mb-3">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">🔍</span>
+            <IconSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
               className="input !pl-10 !py-3 text-base"
               placeholder="Search players…"
@@ -127,15 +130,16 @@ export default function Players() {
               const prev = i > 0 ? group(rows[i - 1].username) : null;
               return (
                 <div key={r.username}>
-                  {letter === "all" && !query && first !== prev && (
-                    <div className="px-4 pt-3 pb-1 font-display text-gold text-lg bg-black/10">{first}</div>
-                  )}
+                  {letter === "all" && !query && first !== prev && <div className="px-4 pt-3 pb-1 font-display text-gold text-lg bg-black/10">{first}</div>}
                   <div className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-panel2 border border-line flex items-center justify-center text-xl shrink-0">{r.avatar}</div>
+                    <div className="w-10 h-10 rounded-xl bg-panel2 border border-line flex items-center justify-center shrink-0">
+                      <Avatar a={r.avatar} size={22} />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <PlayerName username={r.username} level={r.level} owner={r.owner} badges={r.badges} />
                       <div className="text-xs text-muted">
-                        {r.handsPlayed.toLocaleString()} hands · ⭐ {r.rep} · joined {new Date(r.joined).toLocaleDateString()}
+                        {r.handsPlayed.toLocaleString()} hands · <IconStarFilled size={11} className="inline align-[-1px] text-[#c4b5fd]" /> {r.rep} · joined{" "}
+                        {new Date(r.joined).toLocaleDateString()}
                       </div>
                     </div>
                     <div className={`font-display text-right hidden sm:block ${r.netProfit > 0 ? "text-win" : r.netProfit < 0 ? "text-lose" : "text-muted"}`}>
@@ -160,14 +164,18 @@ export default function Players() {
         {/* P&L leaderboard */}
         <div className="panel lg:sticky lg:top-[110px]">
           <div className="px-4 pt-4 pb-2">
-            <div className="font-display text-xl">📈 P&amp;L leaderboard</div>
+            <div className="font-display text-xl flex items-center gap-2">
+              <IconChartLine size={22} className="text-win" /> P&amp;L leaderboard
+            </div>
             <div className="text-xs text-muted">All-time profit at USDC tables. Free chips don&apos;t count.</div>
           </div>
           <div className="divide-y divide-line">
             {top?.map((r, i) => (
               <div key={r.username} className={`flex items-center gap-2.5 px-4 py-2 ${i < 3 ? "bg-gold/[.04]" : ""}`}>
-                <div className="w-7 text-center font-display text-muted">{medal[i] ?? i + 1}</div>
-                <div className="text-lg">{r.avatar}</div>
+                <div className="w-7 flex justify-center font-display text-muted">
+                  <Place i={i} size={20} />
+                </div>
+                <Avatar a={r.avatar} size={20} />
                 <div className="flex-1 min-w-0">
                   <PlayerName username={r.username} level={r.level} owner={r.owner} />
                   <div className="text-[11px] text-muted">{r.handsPlayed.toLocaleString()} hands</div>
@@ -182,7 +190,7 @@ export default function Players() {
           </div>
           <div className="px-4 py-3 text-xs">
             <Link href="/leaderboard" className="text-gold hover:underline">
-              More leaderboards →
+              More leaderboards <IconArrowRight size={15} className="inline align-[-2px]" />
             </Link>
           </div>
         </div>

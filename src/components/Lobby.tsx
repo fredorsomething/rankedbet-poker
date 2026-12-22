@@ -8,6 +8,7 @@ import { Usdc, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
 import { ContinuePlaying } from "./MyTables";
 import { Toast, usePoll } from "./ui";
+import { IconSpadeFilled } from "@tabler/icons-react";
 
 type LobbyTable = TableDef & {
   players: number;
@@ -55,7 +56,7 @@ export default function Lobby() {
       {/* hero */}
       <section className="relative overflow-hidden panel p-6 sm:p-8 mb-6">
         <div className="absolute inset-0 bg-gradient-to-r from-violet/25 via-transparent to-gold/15 pointer-events-none" />
-        <div className="absolute -right-10 -top-10 text-[180px] opacity-[.07] rotate-12 select-none">♠</div>
+        <IconSpadeFilled aria-hidden className="absolute -right-8 -top-8 w-[200px] h-[200px] opacity-[.07] rotate-12 pointer-events-none" />
         <div className="relative flex flex-col md:flex-row md:items-center gap-6">
           <div className="flex-1">
             <div className="inline-flex items-center gap-2 bg-black/30 border border-line rounded-full px-3 py-1 text-xs font-semibold text-muted mb-3">
@@ -208,7 +209,8 @@ function TableCard({ t }: { t: LobbyTable }) {
       </div>
       {t.phase !== "waiting" && (
         <div className="absolute top-3 right-1/2 translate-x-1/2 text-[10px] font-bold text-win bg-win/10 border border-win/30 rounded-full px-2 py-0.5">
-          ● LIVE
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-win mr-1 align-[1px]" />
+          LIVE
         </div>
       )}
     </Link>

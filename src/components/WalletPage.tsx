@@ -8,6 +8,7 @@ import { spendableOf, useDeposit, useSigner, useWallet } from "./hooks";
 import EarnCard from "./EarnCard";
 import { Usdc } from "./Usdc";
 import { Toast, shortAddr } from "./ui";
+import { IconCheck, IconCopy, IconExternalLink, IconKey, IconPlus } from "@tabler/icons-react";
 
 const STATUS_COLOR: Record<string, string> = {
   sent: "text-win",
@@ -33,7 +34,7 @@ export default function WalletPage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
-  const deposit = useDeposit(() => setToast({ msg: "Deposit received 🎉 It can take a few seconds to show up.", kind: "ok" }));
+  const deposit = useDeposit(() => setToast({ msg: "Deposit received. It can take a few seconds to show up.", kind: "ok" }));
 
   if (!authenticated) {
     return (
@@ -104,7 +105,7 @@ export default function WalletPage() {
                   }
                 }}
               >
-                ⚡ Deposit
+                <IconPlus size={18} stroke={2.6} /> Deposit
               </button>
               <button
                 className="btn btn-dark"
@@ -116,10 +117,11 @@ export default function WalletPage() {
                   setTimeout(() => setCopied(false), 1500);
                 }}
               >
-                {copied ? "Copied ✓" : "📋 Copy deposit address"}
+                {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
+                {copied ? "Copied" : "Copy deposit address"}
               </button>
               <button className="btn btn-ghost" disabled={!wallet} onClick={() => wallet && exportWallet({ address: wallet }).catch(() => {})}>
-                🔑 Export private key
+                <IconKey size={18} /> Export private key
               </button>
             </div>
           </div>
@@ -146,14 +148,14 @@ export default function WalletPage() {
         <div className="panel p-5">
           <div className="font-display text-xl mb-1">Deposit</div>
           <p className="text-muted text-sm mb-3">
-            Hit <b className="text-white">⚡ Deposit</b> to pay with a card, Apple Pay, an exchange, or almost any token on any chain: it arrives as{" "}
+            Hit <b className="text-white">Deposit</b> to pay with a card, Apple Pay, an exchange, or almost any token on any chain: it arrives as{" "}
             <b className="text-white">USDC on Solana</b> in your own wallet. Already have Solana USDC? Send it straight to your address below. You never need
             SOL: we cover the network fees.
           </p>
           <div className="bg-black/30 border border-line rounded-xl p-3 font-mono text-sm break-all">{wallet ?? "Creating your wallet…"}</div>
           {wallet && (
             <a className="text-xs text-gold hover:underline mt-2 inline-block" href={EXPLORER_ADDR(wallet)} target="_blank" rel="noreferrer">
-              View on Solscan ↗
+              View on Solscan <IconExternalLink size={13} className="inline align-[-2px]" />
             </a>
           )}
         </div>
@@ -198,7 +200,7 @@ export default function WalletPage() {
             })),
             ...(info?.withdrawals ?? []).map((w) => ({
               k: `w${w.id}`,
-              label: `Withdraw → ${shortAddr(w.destination)}`,
+              label: `Withdraw to ${shortAddr(w.destination)}`,
               amount: -w.amount,
               status: w.status,
               sig: w.signature,
@@ -206,7 +208,7 @@ export default function WalletPage() {
             })),
             ...(info?.earnTxs ?? []).map((t) => ({
               k: `e${t.id}`,
-              label: t.kind === "deposit" ? "🌱 Moved into savings" : "🌱 Moved out of savings",
+              label: t.kind === "deposit" ? "Moved into savings" : "Moved out of savings",
               amount: 0,
               shown: t.amount,
               status: t.status,
@@ -224,7 +226,7 @@ export default function WalletPage() {
                 <div className={`text-xs font-bold uppercase ${STATUS_COLOR[r.status] ?? "text-muted"}`}>{r.status}</div>
                 {r.sig ? (
                   <a href={EXPLORER(r.sig)} target="_blank" rel="noreferrer" className="text-xs text-muted hover:text-gold w-16 text-right">
-                    tx ↗
+                    tx <IconExternalLink size={12} className="inline align-[-2px]" />
                   </a>
                 ) : (
                   <span className="w-16" />

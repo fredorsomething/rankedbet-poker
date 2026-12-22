@@ -10,18 +10,9 @@ import StatsBar from "./StatsBar";
 import Footer from "./Footer";
 import { MyTablesProvider, TurnBanner } from "./MyTables";
 import { SettingsProvider } from "./Settings";
+import { IconLayoutSidebarLeftCollapse, IconMessageCircle } from "@tabler/icons-react";
 
 const CHAT_KEY = "rb:chatCollapsed";
-
-/** Arrow pointing at a bar, like "⇤"; `flip` points it the other way. */
-function CollapseIcon({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg viewBox="0 0 20 20" className={`w-[18px] h-[18px] ${flip ? "rotate-180" : ""}`} fill="none" aria-hidden>
-      <path d="M15 4v12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M3 10h9M7 5.5 2.5 10 7 14.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
@@ -39,7 +30,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     setCollapsed(v);
     localStorage.setItem(CHAT_KEY, v ? "1" : "0");
   };
-  // table screens fill the window: no footer, and chat opens from the table's own 💬 button
+  // table screens fill the window: no footer, and chat opens from the table's own chat button
   const path = usePathname();
   const full = path.startsWith("/table/") || path.startsWith("/multi");
   useEffect(() => {
@@ -76,7 +67,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   title="Minimize chat"
                   className={`${tab} grid absolute max-lg:!w-10 max-lg:!h-10 max-lg:right-3 max-lg:top-2 lg:-right-[56px] lg:bottom-[18px] ${full ? "lg:!hidden" : ""}`}
                 >
-                  <CollapseIcon />
+                  <IconLayoutSidebarLeftCollapse size={20} stroke={1.8} />
                 </button>
               </aside>
               <button
@@ -86,7 +77,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 title="Open chat"
                 className={`${tab} ${chatOpen || full ? "hidden" : "grid"} ${collapsed && !full ? "lg:grid" : "lg:hidden"} fixed left-3 bottom-[18px] z-30`}
               >
-                <CollapseIcon flip />
+                <IconMessageCircle size={20} stroke={1.8} />
               </button>
               <main className="flex-1 min-w-0 flex flex-col">
                 <TurnBanner />

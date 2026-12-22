@@ -4,8 +4,17 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EXPLORER_ADDR, TABLES, fmtAmt, fmtUsd, isFree } from "@/lib/config";
 import { PlayingCard } from "./ui";
+import { IconCircleCheck, IconCircleX, IconShieldCheck } from "@tabler/icons-react";
 
-type Hand = { hand_no: number; seed: string; seed_hash: string; board: string[]; pot: number; created_at: string; winners: { username: string; won: number; hand: string | null }[] | null };
+type Hand = {
+  hand_no: number;
+  seed: string;
+  seed_hash: string;
+  board: string[];
+  pot: number;
+  created_at: string;
+  winners: { username: string; won: number; hand: string | null }[] | null;
+};
 type Reserves = { escrow: string; signer: string; usdc: number; sol: number; inPlay: number; owed: number; liabilities: number };
 
 const RANKS = "23456789TJQKA";
@@ -45,10 +54,14 @@ export default function Fairness() {
   const [verify, setVerify] = useState<Record<number, { ok: boolean; deck: string[] }>>({});
 
   useEffect(() => {
-    fetch(`/api/tables/${table}/hands`).then((r) => r.json()).then((j) => setHands(j.hands ?? []));
+    fetch(`/api/tables/${table}/hands`)
+      .then((r) => r.json())
+      .then((j) => setHands(j.hands ?? []));
   }, [table]);
   useEffect(() => {
-    fetch("/api/reserves").then((r) => r.json()).then((j) => !j.error && setRes(j));
+    fetch("/api/reserves")
+      .then((r) => r.json())
+      .then((j) => !j.error && setRes(j));
   }, []);
 
   async function check(h: Hand) {
@@ -63,8 +76,12 @@ export default function Fairness() {
   return (
     <div className="p-4 sm:p-6 max-w-[1000px] mx-auto space-y-5">
       <div>
-        <h1 className="font-display text-4xl">🛡️ Provably fair &amp; fully backed</h1>
-        <p className="text-muted">Every deck is committed before the hand and revealed after. Every chip at every table is backed 1:1 by USDC in an on-chain escrow you can inspect.</p>
+        <h1 className="font-display text-4xl flex items-center gap-3">
+          <IconShieldCheck size={36} stroke={1.8} className="text-win shrink-0" /> Provably fair &amp; fully backed
+        </h1>
+        <p className="text-muted">
+          Every deck is committed before the hand and revealed after. Every chip at every table is backed 1:1 by USDC in an on-chain escrow you can inspect.
+        </p>
       </div>
 
       <div className="panel p-5">
@@ -74,7 +91,7 @@ export default function Fairness() {
             <Box label="Escrow USDC" value={fmtUsd(res.usdc)} />
             <Box label="Chips in play" value={fmtUsd(res.inPlay)} />
             <Box label="Pending cash-outs" value={fmtUsd(res.owed)} />
-            <Box label="Status" value={solvent ? "Fully backed ✓" : "Check escrow"} color={solvent ? "text-win" : "text-red-400"} />
+            <Box label="Status" value={solvent ? "Fully backed" : "Check escrow"} color={solvent ? "text-win" : "text-red-400"} />
             <div className="sm:col-span-4 text-sm text-muted">
               Escrow:{" "}
               <a className="font-mono text-gold break-all hover:underline" href={EXPLORER_ADDR(res.escrow)} target="_blank" rel="noreferrer">
@@ -90,10 +107,12 @@ export default function Fairness() {
 
       <div className="panel p-5 text-sm text-[#c4c7dc] space-y-2">
         <div className="font-display text-xl text-white">How it works</div>
-        <p>1. Before each hand the server picks a random 256-bit <b>seed</b> and shows you <code className="text-gold">sha256(seed)</code> at the table.</p>
         <p>
-          2. The deck is derived from the seed with a Fisher–Yates shuffle, where random number <i>j</i> is the first 6 bytes of <code className="text-gold">sha256(seed + &quot;:&quot; + j)</code>
-          .
+          1. Before each hand the server picks a random 256-bit <b>seed</b> and shows you <code className="text-gold">sha256(seed)</code> at the table.
+        </p>
+        <p>
+          2. The deck is derived from the seed with a Fisher–Yates shuffle, where random number <i>j</i> is the first 6 bytes of{" "}
+          <code className="text-gold">sha256(seed + &quot;:&quot; + j)</code>.
         </p>
         <p>3. After the hand the seed is revealed. Hash it yourself: if it matches the commitment, the deck could not have been changed mid-hand.</p>
       </div>
@@ -101,7 +120,14 @@ export default function Fairness() {
       <div className="panel p-5">
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <div className="font-display text-xl">Recent hands</div>
-          <select className="input !w-auto !py-1.5 ml-auto" value={table} onChange={(e) => { setHands(null); setTable(e.target.value); }}>
+          <select
+            className="input !w-auto !py-1.5 ml-auto"
+            value={table}
+            onChange={(e) => {
+              setHands(null);
+              setTable(e.target.value);
+            }}
+          >
             {TABLES.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -135,7 +161,12 @@ export default function Fairness() {
                 <div className="mt-2 text-xs font-mono break-all bg-black/30 rounded-lg p-2.5 space-y-1">
                   <div>seed: {h.seed}</div>
                   <div>commitment: {h.seed_hash}</div>
-                  <div className={verify[h.hand_no].ok ? "text-win" : "text-red-400"}>{verify[h.hand_no].ok ? "✓ sha256(seed) matches the commitment" : "✗ mismatch"}</div>
+                  <div className={verify[h.hand_no].ok ? "text-win" : "text-red-400"}>
+                    <span className="inline-flex items-center gap-1.5">
+                      {verify[h.hand_no].ok ? <IconCircleCheck size={15} /> : <IconCircleX size={15} />}
+                      {verify[h.hand_no].ok ? "sha256(seed) matches the commitment" : "mismatch"}
+                    </span>
+                  </div>
                   {verify[h.hand_no].deck.length > 0 && <div className="text-muted">deck: {verify[h.hand_no].deck.join(" ")}</div>}
                 </div>
               )}

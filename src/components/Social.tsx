@@ -57,7 +57,7 @@ export function TipModal({
     setBusy(true);
     try {
       const r = await tip(to, micro);
-      onDone(r.pending ? `Tip to ${r.to} is confirming…` : `Tipped ${r.to} ${fmtUsd(r.amount)} 💸`, "ok");
+      onDone(r.pending ? `Tip to ${r.to} is confirming…` : `Tipped ${r.to} ${fmtUsd(r.amount)}`, "ok");
       onClose();
     } catch (e) {
       onDone((e as Error).message, "error");
@@ -67,10 +67,8 @@ export function TipModal({
   }
 
   return (
-    <Modal open={!!to} onClose={busy ? undefined : onClose} title={`💸 Tip ${to ?? ""}`}>
-      <p className="text-muted text-sm mb-4">
-        USDC goes straight from your wallet to theirs, and we pay the network fee. Everyone in chat sees the tip.
-      </p>
+    <Modal open={!!to} onClose={busy ? undefined : onClose} title={`Tip ${to ?? ""}`}>
+      <p className="text-muted text-sm mb-4">USDC goes straight from your wallet to theirs, and we pay the network fee. Everyone in chat sees the tip.</p>
       <div className="grid grid-cols-4 gap-2 mb-3">
         {PRESETS.map((p) => (
           <button

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { BADGES, rankFor } from "@/lib/progression";
+import { BadgeIcon, SuitIcon } from "./icons";
 
 export function RankTag({ level, owner = false, size = "sm" }: { level: number; owner?: boolean; size?: "xs" | "sm" | "md" }) {
   const r = rankFor(level, owner);
@@ -37,8 +38,8 @@ export function Badges({ badges, max = 3 }: { badges: string[]; max?: number }) 
   return (
     <span className="inline-flex gap-0.5">
       {list.map((b) => (
-        <span key={b} title={`${BADGES[b].name}: ${BADGES[b].desc}`} className="text-[13px] leading-none">
-          {BADGES[b].icon}
+        <span key={b} title={`${BADGES[b].name}: ${BADGES[b].desc}`} className="inline-flex leading-none">
+          <BadgeIcon icon={BADGES[b].icon} color={BADGES[b].color} size={14} />
         </span>
       ))}
     </span>
@@ -81,11 +82,11 @@ export function PlayerName({
   );
 }
 
-const SUIT: Record<string, { sym: string; color: string; four: string }> = {
-  s: { sym: "♠", color: "#111827", four: "#111827" },
-  c: { sym: "♣", color: "#111827", four: "#15803d" },
-  h: { sym: "♥", color: "#dc2626", four: "#dc2626" },
-  d: { sym: "♦", color: "#dc2626", four: "#1d4ed8" },
+const SUIT: Record<string, { color: string; four: string }> = {
+  s: { color: "#111827", four: "#111827" },
+  c: { color: "#111827", four: "#15803d" },
+  h: { color: "#dc2626", four: "#dc2626" },
+  d: { color: "#dc2626", four: "#1d4ed8" },
 };
 
 /** True for a four-colour deck (clubs green, diamonds blue). Set by the settings provider. */
@@ -124,7 +125,7 @@ export function PlayingCard({
       style={{ color: four ? s.four : s.color }}
     >
       <span className="font-display">{rank}</span>
-      <span className="-mt-0.5">{s.sym}</span>
+      <SuitIcon suit={card[1]} className="mt-0.5" />
     </div>
   );
 }

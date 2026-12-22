@@ -25,10 +25,10 @@ export const KAMINO_MARKET = new PublicKey(process.env.KAMINO_MARKET || MAIN_MAR
 export const EARN_AVAILABLE = CLUSTER === "mainnet-beta" && process.env.EARN_DISABLED !== "1";
 
 /*
- * How Kamino's interest is split. The house keeps the first 4% a year, players get the next 3%,
- * and anything above 7% is split 50/50. Below 4% the house keeps it all.
+ * How Kamino's interest is split. Players get the first 3% a year, the house gets the next 4%,
+ * and anything above 7% is split 50/50. Below 3% players keep it all.
  */
-export const EARN_SPLIT = { houseFirst: 0.04, playerNext: 0.03, aboveShare: 0.5 };
+export const EARN_SPLIT = { playerFirst: 0.03, houseNext: 0.04, aboveShare: 0.5 };
 /** Where the house's share of the interest goes. */
 const EARN_FEE_WALLET = process.env.EARN_FEE_WALLET || "CfuyV5sdfwhLvWbyHcuGgTa4HC6snLBZHWaJuBU3yaf4";
 
@@ -169,10 +169,10 @@ export function supplyApy(r: Reserve) {
 
 /** The players' APY for a given Kamino APY, after the house's share (see EARN_SPLIT). */
 export function playerApy(gross: number) {
-  const { houseFirst, playerNext, aboveShare } = EARN_SPLIT;
-  if (gross <= houseFirst) return 0;
-  if (gross <= houseFirst + playerNext) return gross - houseFirst;
-  return playerNext + (gross - houseFirst - playerNext) * (1 - aboveShare);
+  const { playerFirst, houseNext, aboveShare } = EARN_SPLIT;
+  if (gross <= playerFirst) return Math.max(0, gross);
+  if (gross <= playerFirst + houseNext) return playerFirst;
+  return playerFirst + (gross - playerFirst - houseNext) * (1 - aboveShare);
 }
 
 /** APY players actually get right now. */

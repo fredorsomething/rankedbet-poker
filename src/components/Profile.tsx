@@ -1,17 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { EXPLORER_ADDR, fmtUsd } from "@/lib/config";
 import { AVATARS, BADGES, RANKS, levelProgress, rankFor } from "@/lib/progression";
 import { useApp } from "./Providers";
 import PlayerHistory from "./PlayerHistory";
 import { TipModal, useSocial } from "./Social";
 import { LevelShield, RankTag, Toast, shortAddr } from "./ui";
+import { IconCoin, IconExternalLink, IconFlame, IconStarFilled } from "@tabler/icons-react";
+import { Avatar, BadgeIcon } from "./icons";
 
 type U = {
-  username: string; avatar: string; xp: number; badges: string[]; handsPlayed: number; handsWon: number; netProfit: number;
-  biggestPot: number; totalWagered: number; dailyStreak: number; joined: string; wallet: string | null; owner: boolean; xpRank: number;
-  rep: number; tipsReceived: number; tipsSent: number;
+  username: string;
+  avatar: string;
+  xp: number;
+  badges: string[];
+  handsPlayed: number;
+  handsWon: number;
+  netProfit: number;
+  biggestPot: number;
+  totalWagered: number;
+  dailyStreak: number;
+  joined: string;
+  wallet: string | null;
+  owner: boolean;
+  xpRank: number;
+  rep: number;
+  tipsReceived: number;
+  tipsSent: number;
 };
 
 export default function Profile({ username }: { username: string }) {
@@ -46,7 +62,7 @@ export default function Profile({ username }: { username: string }) {
     try {
       const r = await rep(u!.username);
       setU((x) => (x ? { ...x, rep: r.rep } : x));
-      setToast({ msg: `+1 rep to ${r.to} ⭐`, kind: "ok" });
+      setToast({ msg: `+1 rep to ${r.to}`, kind: "ok" });
     } catch (e) {
       setToast({ msg: (e as Error).message, kind: "error" });
     } finally {
@@ -66,7 +82,7 @@ export default function Profile({ username }: { username: string }) {
             style={{ borderColor: rank.color, boxShadow: `0 0 30px ${rank.glow}` }}
             title={isMe ? "Change avatar" : undefined}
           >
-            {u.avatar}
+            <Avatar a={u.avatar} size={54} />
           </button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -80,9 +96,10 @@ export default function Profile({ username }: { username: string }) {
               #{u.xpRank} by XP · joined {new Date(u.joined).toLocaleDateString()}
               {u.wallet && (
                 <>
-                  {" "}·{" "}
+                  {" "}
+                  ·{" "}
                   <a className="hover:text-gold" href={EXPLORER_ADDR(u.wallet)} target="_blank" rel="noreferrer">
-                    {shortAddr(u.wallet)} ↗
+                    {shortAddr(u.wallet)} <IconExternalLink size={13} className="inline align-[-2px]" />
                   </a>
                 </>
               )}
@@ -95,21 +112,20 @@ export default function Profile({ username }: { username: string }) {
                 </span>
               </div>
               <div className="h-3 rounded-full bg-black/40 border border-line overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${p.pct * 100}%`, background: `linear-gradient(90deg, ${rank.color}99, ${rank.color})` }} />
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${p.pct * 100}%`, background: `linear-gradient(90deg, ${rank.color}99, ${rank.color})` }}
+                />
               </div>
             </div>
           </div>
           {!isMe && (
             <div className="flex sm:flex-col gap-2 shrink-0">
               <button className="btn btn-gold px-4 py-2 text-sm" onClick={() => (me ? setTipOpen(true) : login())}>
-                💸 Tip
+                <IconCoin size={17} /> Tip
               </button>
-              <button
-                className="btn btn-violet px-4 py-2 text-sm disabled:opacity-50"
-                disabled={repBusy}
-                onClick={giveRep}
-              >
-                ⭐ +Rep
+              <button className="btn btn-violet px-4 py-2 text-sm disabled:opacity-50" disabled={repBusy} onClick={giveRep}>
+                <IconStarFilled size={15} /> +Rep
               </button>
             </div>
           )}
@@ -119,14 +135,14 @@ export default function Profile({ username }: { username: string }) {
             {AVATARS.map((a) => (
               <button
                 key={a}
-                className={`text-2xl h-11 rounded-xl border ${a === u.avatar ? "border-gold bg-gold/15" : "border-line bg-panel2"}`}
+                className={`h-11 rounded-xl border grid place-items-center ${a === u.avatar ? "border-gold bg-gold/15" : "border-line bg-panel2"}`}
                 onClick={async () => {
                   const r = await api<{ me: NonNullable<typeof me> }>("/api/me", { method: "PATCH", json: { avatar: a } });
                   setMe(r.me);
                   setPick(false);
                 }}
               >
-                {a}
+                <Avatar a={a} size={24} />
               </button>
             ))}
           </div>
@@ -140,9 +156,9 @@ export default function Profile({ username }: { username: string }) {
         <Stat label="Biggest pot" value={fmtUsd(u.biggestPot)} color="text-gold" />
         <Stat label="Hands won" value={u.handsWon.toLocaleString()} />
         <Stat label="Total wagered" value={fmtUsd(u.totalWagered)} />
-        <Stat label="Daily streak" value={`🔥 ${u.dailyStreak}`} />
+        <Stat label="Daily streak" value={u.dailyStreak.toLocaleString()} icon={<IconFlame size={22} className="text-orange-400" />} />
         <Stat label="Total XP" value={u.xp.toLocaleString()} />
-        <Stat label="Rep" value={`⭐ ${u.rep.toLocaleString()}`} color="text-[#c4b5fd]" />
+        <Stat label="Rep" value={u.rep.toLocaleString()} color="text-[#c4b5fd]" icon={<IconStarFilled size={20} />} />
         <Stat label="Tips received" value={fmtUsd(u.tipsReceived)} color="text-gold" />
         <Stat label="Tips sent" value={fmtUsd(u.tipsSent)} />
         <Stat label="Avg bet / hand" value={fmtUsd(u.handsPlayed ? u.totalWagered / u.handsPlayed : 0)} />
@@ -156,8 +172,12 @@ export default function Profile({ username }: { username: string }) {
           {Object.values(BADGES).map((b) => {
             const has = u.badges.includes(b.key);
             return (
-              <div key={b.key} className={`flex items-center gap-3 rounded-xl border p-3 ${has ? "bg-panel2" : "border-line opacity-35 grayscale"}`} style={has ? { borderColor: `${b.color}66` } : {}}>
-                <span className="text-2xl">{b.icon}</span>
+              <div
+                key={b.key}
+                className={`flex items-center gap-3 rounded-xl border p-3 ${has ? "bg-panel2" : "border-line opacity-35 grayscale"}`}
+                style={has ? { borderColor: `${b.color}66` } : {}}
+              >
+                <BadgeIcon icon={b.icon} color={b.color} size={28} />
                 <div>
                   <div className="font-display" style={{ color: has ? b.color : undefined }}>
                     {b.name}
@@ -174,7 +194,11 @@ export default function Profile({ username }: { username: string }) {
         <div className="font-display text-xl mb-3">Rank ladder</div>
         <div className="flex flex-wrap gap-2">
           {RANKS.map((r) => (
-            <div key={r.key} className={`rounded-xl px-3 py-2 border ${p.level >= r.min ? "" : "opacity-40"}`} style={{ borderColor: `${r.color}55`, background: `${r.color}12` }}>
+            <div
+              key={r.key}
+              className={`rounded-xl px-3 py-2 border ${p.level >= r.min ? "" : "opacity-40"}`}
+              style={{ borderColor: `${r.color}55`, background: `${r.color}12` }}
+            >
               <span className="rank-tag" style={{ color: r.color }}>
                 [{r.tag}]
               </span>
@@ -188,7 +212,10 @@ export default function Profile({ username }: { username: string }) {
         onClose={() => setTipOpen(false)}
         onDone={(msg, kind) => {
           setToast({ msg, kind });
-          if (kind === "ok") fetch(`/api/users/${encodeURIComponent(u.username)}`).then((r) => r.json()).then((j) => j.user && setU(j.user));
+          if (kind === "ok")
+            fetch(`/api/users/${encodeURIComponent(u.username)}`)
+              .then((r) => r.json())
+              .then((j) => j.user && setU(j.user));
         }}
       />
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} onDone={() => setToast(null)} />
@@ -196,10 +223,13 @@ export default function Profile({ username }: { username: string }) {
   );
 }
 
-function Stat({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
+function Stat({ label, value, color = "text-white", icon }: { label: string; value: string; color?: string; icon?: ReactNode }) {
   return (
     <div className="panel px-4 py-3">
-      <div className={`font-display text-2xl ${color}`}>{value}</div>
+      <div className={`font-display text-2xl flex items-center gap-1.5 ${color}`}>
+        {icon}
+        {value}
+      </div>
       <div className="text-xs text-muted font-semibold uppercase">{label}</div>
     </div>
   );

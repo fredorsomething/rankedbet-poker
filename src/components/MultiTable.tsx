@@ -10,6 +10,7 @@ import PokerTable from "./PokerTable";
 import { useApp } from "./Providers";
 import { useSettings } from "./Settings";
 import { Modal, usePoll, useSize } from "./ui";
+import { IconArrowLeft, IconCheck, IconChevronLeft, IconChevronRight, IconLayoutGrid, IconPlus, IconSquare, IconX } from "@tabler/icons-react";
 
 const EXTRA_KEY = "rb:multiExtra";
 const MODE_KEY = "rb:multiMode";
@@ -29,24 +30,6 @@ function bestGrid(n: number, w: number, h: number) {
     if (size > best.size + 1) best = { cols, rows, size };
   }
   return best;
-}
-
-function SingleIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="w-4 h-4" fill="none" aria-hidden>
-      <rect x="2.5" y="4" width="15" height="12" rx="2.5" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  );
-}
-function GridIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="w-4 h-4" fill="currentColor" aria-hidden>
-      <rect x="2" y="3" width="7" height="6" rx="1.5" />
-      <rect x="11" y="3" width="7" height="6" rx="1.5" />
-      <rect x="2" y="11" width="7" height="6" rx="1.5" />
-      <rect x="11" y="11" width="7" height="6" rx="1.5" />
-    </svg>
-  );
 }
 
 const Blinds = ({ t }: { t: TableDef }) => (isFree(t) ? <ChipsPair a={t.sb} b={t.bb} /> : <UsdcPair a={t.sb} b={t.bb} />);
@@ -128,7 +111,8 @@ export default function MultiTable() {
       {/* header: view switcher and add */}
       <div className="flex items-center gap-2 px-2 sm:px-4 h-11 shrink-0 border-b border-line/60">
         <Link href="/" className="icon-btn" title="Back to the lobby">
-          ←<span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
+          <IconArrowLeft size={17} />
+          <span className="max-sm:hidden ml-1 text-sm font-display">Lobby</span>
         </Link>
         <div className="min-w-0">
           <div className="font-display text-[17px] sm:text-xl leading-none">Multi-table</div>
@@ -146,7 +130,7 @@ export default function MultiTable() {
               aria-selected={mode === "single"}
               role="tab"
             >
-              <SingleIcon />
+              <IconSquare size={17} stroke={2} />
             </button>
             <button
               className={`icon-btn !h-7 !min-w-8 ${mode === "grid" ? "on" : "!bg-transparent !border-transparent text-muted"}`}
@@ -155,11 +139,12 @@ export default function MultiTable() {
               aria-selected={mode === "grid"}
               role="tab"
             >
-              <GridIcon />
+              <IconLayoutGrid size={17} stroke={2} />
             </button>
           </div>
           <button className="btn btn-green !py-1 !px-2.5 text-sm whitespace-nowrap" onClick={() => setAdding(true)}>
-            +<span className="max-sm:hidden"> Add tables</span>
+            <IconPlus size={16} stroke={2.6} />
+            <span className="max-sm:hidden">Add tables</span>
           </button>
         </div>
       </div>
@@ -173,7 +158,7 @@ export default function MultiTable() {
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <button className="btn btn-green text-lg" onClick={() => setAdding(true)}>
-                + Add tables
+                <IconPlus size={18} stroke={2.6} /> Add tables
               </button>
               {!authenticated && (
                 <button className="btn btn-violet text-lg" onClick={login}>
@@ -188,7 +173,7 @@ export default function MultiTable() {
           {/* tabs */}
           <div className="flex items-center gap-1.5 px-2 sm:px-4 h-11 shrink-0 border-b border-line/60 bg-black/15">
             <button className="icon-btn !h-8" onClick={() => step(-1)} disabled={defs.length < 2} title="Previous table" aria-label="Previous table">
-              ‹
+              <IconChevronLeft size={18} />
             </button>
             <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar">
               {defs.map((d) => {
@@ -223,7 +208,7 @@ export default function MultiTable() {
                         title="Remove"
                         aria-label={`Remove ${d.name}`}
                       >
-                        ✕
+                        <IconX size={13} stroke={2.4} />
                       </button>
                     )}
                   </div>
@@ -231,7 +216,7 @@ export default function MultiTable() {
               })}
             </div>
             <button className="icon-btn !h-8" onClick={() => step(1)} disabled={defs.length < 2} title="Next table" aria-label="Next table">
-              ›
+              <IconChevronRight size={18} />
             </button>
           </div>
           <div className="flex-1 min-h-0">
@@ -326,13 +311,14 @@ function AddTables({
                       </div>
                     </div>
                     {isSeated ? (
-                      <span className="ml-auto text-xs font-bold text-gold whitespace-nowrap">Seated ✓</span>
+                      <span className="ml-auto text-xs font-bold text-gold whitespace-nowrap">Seated</span>
                     ) : (
                       <button
                         className={`ml-auto btn whitespace-nowrap !py-1 !px-3 text-sm ${added ? "btn-dark" : "btn-green"}`}
                         onClick={() => onToggle(t.id)}
                       >
-                        {added ? "Added ✓" : "+ Add"}
+                        {added ? <IconCheck size={15} stroke={2.6} /> : <IconPlus size={15} stroke={2.6} />}
+                        {added ? "Added" : "Add"}
                       </button>
                     )}
                   </div>

@@ -9,6 +9,7 @@ import { ChipIcon } from "./FreeChips";
 import { UsdcIcon } from "./Usdc";
 import { useApp } from "./Providers";
 import { useNow, usePoll } from "./ui";
+import { IconArrowBackUp, IconArrowRight, IconCards, IconLayoutGrid } from "@tabler/icons-react";
 
 export type MyTable = {
   id: string;
@@ -67,26 +68,6 @@ function useHere() {
   return { path, here: path.startsWith("/table/") ? path.split("/")[2] : null, multi: path.startsWith("/multi") };
 }
 
-function TablesIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={`w-[18px] h-[18px] ${className}`} fill="none" aria-hidden>
-      <rect x="3" y="5" width="11" height="15" rx="2" stroke="currentColor" strokeWidth="2" transform="rotate(-10 8.5 12.5)" />
-      <rect
-        x="10"
-        y="4"
-        width="11"
-        height="15"
-        rx="2"
-        fill="currentColor"
-        fillOpacity=".25"
-        stroke="currentColor"
-        strokeWidth="2"
-        transform="rotate(8 15.5 11.5)"
-      />
-    </svg>
-  );
-}
-
 function Stack({ t }: { t: MyTable }) {
   return (
     <span className="text-gold flex items-center gap-1 font-semibold text-sm">
@@ -113,7 +94,7 @@ export function MyTablesButton() {
           turn ? "turn-glow border-gold" : "bg-panel2 border-line text-white hover:border-gold/60"
         }`}
       >
-        <TablesIcon />
+        <IconCards size={19} stroke={1.8} />
         <span className="max-md:hidden">{turn ? "Your turn" : "Tables"}</span>
         {tables.length > 0 && (
           <span className={`min-w-5 h-5 px-1 rounded-full text-xs grid place-items-center ${turn ? "bg-[#2a1a00] text-gold" : "bg-gold text-[#2a1a00]"}`}>
@@ -145,7 +126,9 @@ export function MyTablesButton() {
           {lastDef && (
             <Link href={`/table/${lastDef.id}`} onClick={() => setOpen(false)} className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-panel2">
               <span className="font-display">{lastDef.name}</span>
-              <span className="ml-auto rounded-md px-2 py-0.5 text-[11px] font-bold bg-win/15 text-win">↩ Back to table</span>
+              <span className="ml-auto rounded-md px-2 py-0.5 text-[11px] font-bold bg-win/15 text-win inline-flex items-center gap-1">
+                <IconArrowBackUp size={13} stroke={2.4} /> Back to table
+              </span>
             </Link>
           )}
           <Link
@@ -182,7 +165,9 @@ export function TurnBanner() {
           at <b>{t.name}</b>
           {left !== null && <span className="text-white/70"> · {left}s</span>}
         </span>
-        <span className="relative btn btn-gold !py-1 !px-3 text-sm">Play →</span>
+        <span className="relative btn btn-gold !py-1 !px-3 text-sm">
+          Play <IconArrowRight size={15} stroke={2.4} />
+        </span>
       </Link>
     </div>
   );
@@ -199,7 +184,8 @@ export function ContinuePlaying() {
         <h2 className="font-display text-2xl">{tables.length ? "Continue playing" : "Back to your table"}</h2>
         {tables.length >= 2 && (
           <Link href="/multi" className="ml-auto text-sm font-semibold text-[#c4b5fd] hover:underline">
-            ⊞ Play all {tables.length} at once →
+            <IconLayoutGrid size={15} className="inline align-[-2px] mr-1" />
+            Play all {tables.length} at once <IconArrowRight size={15} className="inline align-[-2px]" />
           </Link>
         )}
       </div>
@@ -218,7 +204,7 @@ export function ContinuePlaying() {
               </div>
             </div>
             <span className={`ml-auto btn whitespace-nowrap !py-1.5 text-sm ${t.myTurn ? "btn-gold turn-flash" : "btn-green"}`}>
-              {t.myTurn ? "Your turn →" : "Rejoin →"}
+              {t.myTurn ? "Your turn" : "Rejoin"} <IconArrowRight size={15} stroke={2.4} />
             </span>
           </Link>
         ))}
@@ -228,7 +214,9 @@ export function ContinuePlaying() {
               <div className="font-display text-lg leading-tight">{lastDef.name}</div>
               <div className="text-xs text-muted">The table you were just at</div>
             </div>
-            <span className="ml-auto btn btn-green !py-1.5 text-sm">↩ Rejoin</span>
+            <span className="ml-auto btn btn-green !py-1.5 text-sm">
+              <IconArrowBackUp size={16} stroke={2.4} /> Rejoin
+            </span>
           </Link>
         )}
       </div>

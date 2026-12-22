@@ -39,20 +39,21 @@ export function rankFor(level: number, isOwner = false): Rank {
   return r;
 }
 
+/** `icon` names an icon drawn by BadgeIcon. */
 export type BadgeDef = { key: string; name: string; icon: string; desc: string; color: string };
 
 export const BADGES: Record<string, BadgeDef> = {
-  og: { key: "og", name: "OG", icon: "👑", desc: "One of the first 100 players", color: "#facc15" },
-  first_blood: { key: "first_blood", name: "First Blood", icon: "🩸", desc: "Won your first hand", color: "#f87171" },
-  high_roller: { key: "high_roller", name: "High Roller", icon: "💎", desc: "Sat at the High Roller Suite", color: "#22d3ee" },
-  whale: { key: "whale", name: "Whale", icon: "🐋", desc: "Won a single pot of $100+", color: "#60a5fa" },
-  quads: { key: "quads", name: "Quads", icon: "🎲", desc: "Won with four of a kind", color: "#c084fc" },
-  straight_flush: { key: "straight_flush", name: "Straight Flush", icon: "⚡", desc: "Won with a straight flush", color: "#facc15" },
-  royal: { key: "royal", name: "Royal", icon: "🌟", desc: "Won with a royal flush", color: "#fb923c" },
-  streak7: { key: "streak7", name: "Dedicated", icon: "🔥", desc: "7-day daily reward streak", color: "#fb923c" },
-  grinder: { key: "grinder", name: "Iron Grinder", icon: "⛏️", desc: "Played 1,000 hands", color: "#a1a1aa" },
-  centurion: { key: "centurion", name: "Centurion", icon: "🛡️", desc: "Won 100 hands", color: "#4ade80" },
-  chatterbox: { key: "chatterbox", name: "Chatterbox", icon: "💬", desc: "Sent 100 chat messages", color: "#a78bfa" },
+  og: { key: "og", name: "OG", icon: "crown", desc: "One of the first 100 players", color: "#facc15" },
+  first_blood: { key: "first_blood", name: "First Blood", icon: "droplet", desc: "Won your first hand", color: "#f87171" },
+  high_roller: { key: "high_roller", name: "High Roller", icon: "diamond", desc: "Sat at the High Roller Suite", color: "#22d3ee" },
+  whale: { key: "whale", name: "Whale", icon: "moneybag", desc: "Won a single pot of $100+", color: "#60a5fa" },
+  quads: { key: "quads", name: "Quads", icon: "dice", desc: "Won with four of a kind", color: "#c084fc" },
+  straight_flush: { key: "straight_flush", name: "Straight Flush", icon: "bolt", desc: "Won with a straight flush", color: "#facc15" },
+  royal: { key: "royal", name: "Royal", icon: "sparkles", desc: "Won with a royal flush", color: "#fb923c" },
+  streak7: { key: "streak7", name: "Dedicated", icon: "flame", desc: "7-day daily reward streak", color: "#fb923c" },
+  grinder: { key: "grinder", name: "Iron Grinder", icon: "pick", desc: "Played 1,000 hands", color: "#a1a1aa" },
+  centurion: { key: "centurion", name: "Centurion", icon: "shield", desc: "Won 100 hands", color: "#4ade80" },
+  chatterbox: { key: "chatterbox", name: "Chatterbox", icon: "message", desc: "Sent 100 chat messages", color: "#a78bfa" },
 };
 
 export const XP = {
@@ -67,4 +68,61 @@ export function dailyRewardXp(streak: number) {
   return Math.min(50 + (streak - 1) * 25, 250);
 }
 
-export const AVATARS = ["🦈", "🐺", "🦊", "🐻", "🐯", "🦁", "🐸", "🐙", "🦅", "🐲", "👽", "🤖", "💀", "🎩", "🃏", "🍀"];
+/** Avatar keys, each drawn as an icon by the Avatar component. */
+export const AVATARS = [
+  "fish",
+  "paw",
+  "cat",
+  "dog",
+  "bug",
+  "spider",
+  "feather",
+  "flame",
+  "alien",
+  "robot",
+  "skull",
+  "ghost",
+  "ufo",
+  "crown",
+  "cards",
+  "clover",
+];
+
+export const AVATAR_COLORS: Record<string, string> = {
+  fish: "#38bdf8",
+  paw: "#a1a1aa",
+  cat: "#fb923c",
+  dog: "#d6a16b",
+  bug: "#4ade80",
+  spider: "#f472b6",
+  feather: "#facc15",
+  flame: "#f87171",
+  alien: "#a3e635",
+  robot: "#94a3b8",
+  skull: "#e5e7eb",
+  ghost: "#c4b5fd",
+  ufo: "#2dd4bf",
+  crown: "#fbbf24",
+  cards: "#c4b5fd",
+  clover: "#22c55e",
+};
+
+/** Accounts made before icons stored an emoji avatar: the icon each one now shows. */
+export const LEGACY_AVATARS: Record<string, string> = {
+  "\u{1F988}": "fish",
+  "\u{1F43A}": "paw",
+  "\u{1F98A}": "cat",
+  "\u{1F43B}": "dog",
+  "\u{1F42F}": "cat",
+  "\u{1F981}": "crown",
+  "\u{1F438}": "bug",
+  "\u{1F419}": "spider",
+  "\u{1F985}": "feather",
+  "\u{1F432}": "flame",
+  "\u{1F47D}": "alien",
+  "\u{1F916}": "robot",
+  "\u{1F480}": "skull",
+  "\u{1F3A9}": "ghost",
+  "\u{1F0CF}": "cards",
+  "\u{1F340}": "clover",
+};

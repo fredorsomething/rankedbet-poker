@@ -85,7 +85,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   return (
     <SettingsCtx.Provider value={{ settings, set, open }}>
       <FourColorCtx.Provider value={settings.fourColor}>{children}</FourColorCtx.Provider>
-      <Modal open={showing} onClose={() => setShowing(false)} title="⚙️ Settings">
+      <Modal open={showing} onClose={() => setShowing(false)} title="Settings">
         <SettingsBody settings={settings} set={set} />
         <button className="btn btn-dark w-full mt-4" onClick={() => setShowing(false)}>
           Done

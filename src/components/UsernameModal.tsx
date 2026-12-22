@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AVATARS } from "@/lib/progression";
 import { useApp } from "./Providers";
 import { Modal } from "./ui";
+import { Avatar } from "./icons";
 
 export default function UsernameModal() {
   const { me, api, setMe } = useApp();
@@ -28,7 +29,7 @@ export default function UsernameModal() {
   }
 
   return (
-    <Modal open={open} title="Welcome to the table 🃏">
+    <Modal open={open} title="Welcome to the table">
       <form onSubmit={save} className="space-y-4">
         <p className="text-muted text-sm">Pick a name and an avatar. Your name is permanent and shows in chat, at tables and on leaderboards.</p>
         <input className="input" placeholder="username" value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoFocus />
@@ -38,9 +39,9 @@ export default function UsernameModal() {
               type="button"
               key={a}
               onClick={() => setAvatar(a)}
-              className={`text-2xl h-11 rounded-xl border ${avatar === a ? "border-gold bg-gold/15" : "border-line bg-panel2"}`}
+              className={`h-11 rounded-xl border grid place-items-center ${avatar === a ? "border-gold bg-gold/15" : "border-line bg-panel2"}`}
             >
-              {a}
+              <Avatar a={a} size={24} />
             </button>
           ))}
         </div>

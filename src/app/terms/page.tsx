@@ -174,10 +174,8 @@ export default function TermsPage() {
         <li>Earn is not a bank account or a savings product, and it is not covered by any deposit insurance or compensation scheme.</li>
       </ul>
       <p>
-        RankedBet keeps a share of the interest your Earn deposit makes, never any of your deposit. Out of the yearly rate Kamino pays, RankedBet keeps the
-        first 4%, you receive the next 3%, and anything above 7% is split equally between you and RankedBet. If Kamino pays 4% or less, RankedBet keeps all of
-        the interest. The rate we show you is after this share. It is taken in USDC when money moves out of Kamino, whether you switch Earn off, withdraw, or
-        buy in from savings. We may change the share with notice; a change only applies to interest earned after it.
+        The rate shown in Earn is the rate you receive, net of RankedBet&apos;s service fee. The fee comes only out of interest, never out of your deposit, and
+        is settled in USDC when money moves out of Kamino. We may change it with notice; a change only applies to interest earned after it.
       </p>
       <p>You can switch Earn off at any time, which moves your funds back to your wallet when liquidity allows.</p>
 

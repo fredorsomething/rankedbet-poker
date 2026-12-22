@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { fmtAmt, type Currency } from "@/lib/config";
 import { useApp } from "./Providers";
 import PnlChart, { type PnlPoint } from "./PnlChart";
+import { SuitIcon } from "./icons";
+import { IconExternalLink } from "@tabler/icons-react";
 
 type HandRow = {
   id: number;
@@ -35,12 +37,7 @@ const RANGES = [
   { key: "all", label: "All", n: Infinity },
 ] as const;
 
-const SUIT: Record<string, { sym: string; red: boolean }> = {
-  s: { sym: "♠", red: false },
-  c: { sym: "♣", red: false },
-  h: { sym: "♥", red: true },
-  d: { sym: "♦", red: true },
-};
+const RED_SUITS = new Set(["h", "d"]);
 
 /** P&L chart, extra stats and recent hand history for a player profile. */
 export default function PlayerHistory({ username }: { username: string }) {
@@ -203,7 +200,7 @@ export default function PlayerHistory({ username }: { username: string }) {
                     </td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap">
                       <Link href={`/fairness?table=${h.table}`} className="text-xs text-muted hover:text-gold" title={`Commitment ${h.seedHash}`}>
-                        Verify ↗
+                        Verify <IconExternalLink size={12} className="inline align-[-2px]" />
                       </Link>
                     </td>
                   </tr>
@@ -218,13 +215,13 @@ export default function PlayerHistory({ username }: { username: string }) {
 }
 
 function MiniCard({ card, dim = false }: { card: string; dim?: boolean }) {
-  const s = SUIT[card[1]] ?? { sym: card[1], red: false };
+  const red = RED_SUITS.has(card[1]);
   return (
     <span
-      className={`inline-flex items-center justify-center w-7 h-8 rounded-md bg-white text-xs font-display leading-none ${s.red ? "text-red-600" : "text-gray-900"} ${dim ? "opacity-60" : ""}`}
+      className={`inline-flex items-center justify-center w-7 h-8 rounded-md bg-white text-xs font-display leading-none ${red ? "text-red-600" : "text-gray-900"} ${dim ? "opacity-60" : ""}`}
     >
       {card[0] === "T" ? "10" : card[0]}
-      {s.sym}
+      <SuitIcon suit={card[1]} />
     </span>
   );
 }
