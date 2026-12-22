@@ -8,6 +8,7 @@ import { DiscordIcon, XIcon } from "./StatsBar";
 import { Logo } from "./TopNav";
 
 const LINKS: [string, string][] = [
+  ["/learn", "Guides"],
   ["/fairness", "Fairness"],
   ["/terms", "Terms"],
   ["/privacy", "Privacy"],

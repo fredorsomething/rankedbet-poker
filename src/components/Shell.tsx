@@ -107,7 +107,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 onClick={() => (isDesktop() ? setChatCollapsed(false) : setChatOpen(true))}
                 aria-label="Open chat"
                 title="Open chat"
-                className={`${edge} ${chatOpen ? "hidden" : "flex"} ${collapsed ? "lg:flex" : "lg:hidden"} fixed left-0 top-1/2 -translate-y-1/2 z-30 flex-col gap-1 w-[26px] h-[72px] rounded-r-lg border-l-0`}
+                className={`${edge} ${chatOpen ? "hidden" : "flex"} ${collapsed ? "lg:flex" : "lg:hidden"} fixed z-30 flex-col gap-1 ${
+                  full
+                    ? "left-0 top-1/2 -translate-y-1/2 w-[26px] h-[72px] rounded-r-lg border-l-0"
+                    : "max-lg:left-3 max-lg:bottom-[calc(18px+env(safe-area-inset-bottom))] max-lg:w-11 max-lg:h-11 max-lg:rounded-full max-lg:[&>svg:last-child]:hidden lg:left-0 lg:top-1/2 lg:-translate-y-1/2 lg:w-[26px] lg:h-[72px] lg:rounded-r-lg lg:border-l-0"
+                }`}
               >
                 <IconMessageCircle size={15} stroke={1.9} />
                 <IconChevronRight size={15} stroke={2.2} />

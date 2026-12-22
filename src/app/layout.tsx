@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Rubik } from "next/font/google";
 import "./globals.css";
+import { JsonLd } from "@/components/Prose";
+import { SITE } from "@/lib/site";
 import Providers from "@/components/Providers";
 import Shell from "@/components/Shell";
 
@@ -44,6 +46,29 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={rubik.variable}>
       <body className="antialiased">
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                "@id": "https://rankedbet.com/#org",
+                name: "rankedbet.com",
+                url: "https://rankedbet.com",
+                logo: "https://rankedbet.com/opengraph-image",
+                sameAs: [SITE.socials.x, SITE.socials.discord].filter(Boolean),
+              },
+              {
+                "@type": "WebSite",
+                "@id": "https://rankedbet.com/#site",
+                name: "rankedbet.com",
+                url: "https://rankedbet.com",
+                description: "No-KYC, no-rake poker on Solana. No-Limit Hold'em and Pot-Limit Omaha for USDC or free chips. Deposit with crypto or card.",
+                publisher: { "@id": "https://rankedbet.com/#org" },
+              },
+            ],
+          }}
+        />
         <Providers>
           <Shell>{children}</Shell>
         </Providers>
