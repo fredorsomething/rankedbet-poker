@@ -23,7 +23,7 @@ async function refresh() {
   const sql = await db();
   const users = await sql<{ id: string; wallet: string }[]>`
     select id, wallet from users
-    where username is not null and wallet is not null and (usdc_balance_at is null or usdc_balance_at < now() - ${STALE}::text::interval)
+    where username is not null and wallet is not null and not hide_balance and (usdc_balance_at is null or usdc_balance_at < now() - ${STALE}::text::interval)
     order by usdc_balance_at asc nulls first limit ${BATCH}`;
   if (!users.length) return;
   const held = await manyBalances(users.map((u) => u.wallet));

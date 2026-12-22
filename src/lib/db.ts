@@ -230,6 +230,8 @@ create index if not exists users_total_won_idx on users (total_won desc nulls la
 -- USDC held (wallet, savings and cash-table stacks), refreshed in batches for the leaderboard
 alter table users add column if not exists usdc_balance bigint;
 alter table users add column if not exists usdc_balance_at timestamptz;
+-- player chose to stay off the USDC balance leaderboard
+alter table users add column if not exists hide_balance boolean not null default false;
 create index if not exists users_usdc_balance_idx on users (usdc_balance desc nulls last);
 `;
 
@@ -272,6 +274,7 @@ export type UserRow = {
   last_daily: string | null;
   badges: string[];
   earn_on: boolean;
+  hide_balance: boolean;
   rep: number;
   tips_sent: number;
   play_chips: number;

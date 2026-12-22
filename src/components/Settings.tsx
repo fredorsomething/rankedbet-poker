@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useApp } from "./Providers";
 import { FourColorCtx, Modal } from "./ui";
 
 export type Settings = {
@@ -145,8 +146,35 @@ function SettingsBody({ settings: s, set }: { settings: Settings; set: Ctx["set"
           onChange={(v) => set("autoSwitch", v)}
         />
       </Section>
-      <p className="text-xs text-muted">Settings are saved in this browser.</p>
+      <PrivacySection />
+      <p className="text-xs text-muted">Table, sound and multi-table settings are saved in this browser.</p>
     </div>
+  );
+}
+
+/** Saved to the account, so it applies on every device. Only shown when signed in. */
+function PrivacySection() {
+  const { me, api, setMe } = useApp();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!me?.username) return null;
+  const change = async (hideBalance: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      setMe((await api<{ me: typeof me }>("/api/me", { method: "PATCH", json: { hideBalance } })).me);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Section title="Privacy">
+      <Toggle label="Hide my USDC balance" hint="Stay off the USDC Balance leaderboard" on={me.hideBalance} onChange={(v) => void change(v)} />
+      {error && <div className="px-3 py-2 text-xs text-red-400">Couldn&apos;t save: {error}</div>}
+    </Section>
   );
 }
 

@@ -32,6 +32,7 @@ export type Me = {
   lastDaily: string | null;
   playChips: number;
   chipsClaimable: boolean;
+  hideBalance: boolean;
   owner: boolean;
 };
 

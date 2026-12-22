@@ -35,7 +35,7 @@ export const GET = handle(async (req: Request) => {
     }[]
   >`
     select username, avatar, xp, net_profit, biggest_pot, hands_won, hands_played, badges, total_won, usdc_balance, play_chips
-    from users where username is not null ${by === "usdc" ? sql`and usdc_balance > 0` : by === "chips" ? sql`and play_chips > 0` : sql``} order by ${sql(col)} desc nulls last, seq asc limit 50`;
+    from users where username is not null ${by === "usdc" ? sql`and usdc_balance > 0 and not hide_balance` : by === "chips" ? sql`and play_chips > 0` : sql``} order by ${sql(col)} desc nulls last, seq asc limit 50`;
   return ok({
     by,
     rows: rows.map((r) => ({

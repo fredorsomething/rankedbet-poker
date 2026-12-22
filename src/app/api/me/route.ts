@@ -19,6 +19,7 @@ function publicMe(u: UserRow) {
     lastDaily: u.last_daily,
     playChips: u.play_chips,
     chipsClaimable: !u.last_free_chips || new Date(u.last_free_chips).toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10),
+    hideBalance: u.hide_balance,
     owner: isOwner(u.username),
   };
 }
@@ -32,7 +33,7 @@ export const POST = handle(async (req: Request) => {
 
 export const PATCH = handle(async (req: Request) => {
   const u = await requireUser(req);
-  const b = await body<{ username?: string; avatar?: string }>(req);
+  const b = await body<{ username?: string; avatar?: string; hideBalance?: boolean }>(req);
   const sql = await db();
   let row = u;
   if (b.username !== undefined) {
@@ -46,6 +47,12 @@ export const PATCH = handle(async (req: Request) => {
   if (b.avatar !== undefined) {
     if (!AVATARS.includes(b.avatar)) throw bad("Unknown avatar");
     [row] = await sql<UserRow[]>`update users set avatar = ${b.avatar} where id = ${u.id} returning *`;
+  }
+  if (b.hideBalance !== undefined) {
+    if (typeof b.hideBalance !== "boolean") throw bad("hideBalance must be true or false");
+    // the stored figure goes too; it's looked up again if they switch back
+    [row] = await sql<UserRow[]>`
+      update users set hide_balance = ${b.hideBalance}, usdc_balance = null, usdc_balance_at = null where id = ${u.id} returning *`;
   }
   return ok({ me: publicMe(row) });
 });
