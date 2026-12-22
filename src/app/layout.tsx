@@ -15,6 +15,11 @@ export const metadata: Metadata = {
   title: { default: "rankedbet.com · Poker on Solana", template: "%s · rankedbet.com" },
   description: DESCRIPTION,
   applicationName: "rankedbet.com",
+  // site ownership tags for Google Search Console and Bing Webmaster Tools, set in the environment
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
   keywords: ["poker", "Solana poker", "USDC poker", "crypto poker", "Texas Hold'em", "Omaha", "PLO", "no KYC poker", "no rake poker"],
   openGraph: {
     type: "website",
