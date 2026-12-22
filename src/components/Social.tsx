@@ -89,7 +89,7 @@ export function TipModal({
         <input className="input !pl-6" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
       </div>
       <div className="text-xs text-muted mb-4">
-        You have <b className="text-white">{info ? fmtUsd(bal) : "…"}</b>. Minimum $0.10.
+        You have <b className="text-win">{info ? fmtUsd(bal) : "…"}</b>. Minimum $0.10.
       </div>
       <button className="btn btn-gold w-full text-lg" disabled={busy || !valid || (info ? micro > bal : false)} onClick={send}>
         {busy ? "Sending…" : valid ? `Send ${fmtUsd(micro)} tip` : "Enter an amount"}

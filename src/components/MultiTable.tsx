@@ -211,7 +211,7 @@ export default function MultiTable() {
                     <button className="flex items-center gap-1.5 pl-2.5 pr-2 h-full" onClick={() => select(d.id)}>
                       <span className="font-display text-sm whitespace-nowrap">{d.name}</span>
                       {t && (
-                        <span className="text-xs font-semibold flex items-center gap-0.5 opacity-90">
+                        <span className={`text-xs font-semibold flex items-center gap-0.5 opacity-90 ${t.currency !== "chips" && !t.myTurn ? "text-win" : ""}`}>
                           {t.currency === "chips" ? <ChipIcon /> : <UsdcIcon />}
                           {fmtStack(t, t.stack).replace("$", "")}
                         </span>

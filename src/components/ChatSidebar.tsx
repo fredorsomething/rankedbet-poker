@@ -119,7 +119,7 @@ export default function ChatSidebar() {
               <IconCoin size={14} className="text-gold shrink-0" />
               <span className="min-w-0">
                 <b className="text-white font-medium">{m.username}</b> tipped <b className="text-white font-medium">{m.meta?.to}</b>
-                <b className="ml-1 text-gold font-medium">{fmtUsd(m.meta?.amount ?? 0)}</b>
+                <b className="ml-1 text-win font-medium">{fmtUsd(m.meta?.amount ?? 0)}</b>
               </span>
             </div>
           ) : (

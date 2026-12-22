@@ -114,7 +114,7 @@ export default function TopNav() {
               className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-lg px-2 sm:px-3 py-1.5 hover:border-violet/60"
             >
               <UsdcIcon className="text-lg" />
-              <span className="text-[15px] font-semibold text-white">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
+              <span className="text-[15px] font-semibold text-win">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
                 <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-win -ml-1">
                   <IconTrendingUp size={15} stroke={2.2} />

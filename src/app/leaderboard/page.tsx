@@ -33,6 +33,9 @@ const TABS = [
   { k: "chips", l: "Free Chips", val: (r: Row) => <Chips v={r.chips ?? 0} /> },
 ] as const;
 
+/** Boards that rank real money: amounts are green, losses red. */
+const CASH: string[] = ["won", "profit", "usdc"];
+
 export default function Leaderboard() {
   const [tab, setTab] = useState<(typeof TABS)[number]["k"]>("won");
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -66,7 +69,7 @@ export default function Leaderboard() {
       <div className="flex justify-end -mt-1 mb-1.5 pr-1 text-[12px] font-bold tracking-tight text-white/25 select-none">rankedbet.com</div>
       <div className="panel divide-y divide-line">
         {rows?.map((r, i) => (
-          <div key={r.username} className={`flex items-center gap-3 px-4 py-3 ${i < 3 ? "bg-gold/[.04]" : ""}`}>
+          <div key={r.username} className="flex items-center gap-3 px-4 py-3">
             <div className="w-8 flex justify-center font-display text-lg text-muted">
               <Place i={i} />
             </div>
@@ -81,7 +84,7 @@ export default function Leaderboard() {
               <LevelShield level={r.level} owner={r.owner} />
             </span>
             <div
-              className={`font-display text-lg shrink-0 sm:w-32 text-right ${tab === "profit" ? (r.netProfit >= 0 ? "text-win" : "text-red-400") : "text-white"}`}
+              className={`font-display text-lg shrink-0 sm:w-32 text-right ${tab === "profit" && r.netProfit < 0 ? "text-red-400" : CASH.includes(tab) ? "text-win" : "text-white"}`}
             >
               {t.val(r)}
             </div>

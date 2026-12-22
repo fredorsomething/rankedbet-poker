@@ -41,8 +41,10 @@ const UnitCtx = createContext<{ currency: Currency; bb: number; inBB: boolean }>
 
 const fmtBB = (v: number, bb: number) => `${+(v / bb).toFixed(v % bb === 0 ? 0 : 1)} BB`;
 
-function Money({ v, className = "" }: { v: number; className?: string }) {
+/** `tone` colours the amount: green for real money, gold for free chips. */
+function Money({ v, className = "", tone = false }: { v: number; className?: string; tone?: boolean }) {
   const u = useContext(UnitCtx);
+  if (tone) className = `${u.currency === "chips" ? "text-gold" : "text-win"} ${className}`;
   if (u.inBB) return <span className={className}>{fmtBB(v, u.bb)}</span>;
   return u.currency === "chips" ? <Chips v={v} className={className} /> : <Usdc v={v} className={className} />;
 }
@@ -466,7 +468,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                     <div className="h-7 flex items-center">
                       {view && view.pot > 0 && (
                         <div className="bg-black/45 rounded-full px-3.5 py-0.5 font-display text-gold text-[17px] whitespace-nowrap">
-                          Pot <Money v={view.pot} />
+                          Pot <Money v={view.pot} tone />
                         </div>
                       )}
                       {/* shown above the board so it never sits on the watermark below it */}
@@ -558,7 +560,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                           <div className="absolute z-[5] pop" style={{ left: bet.x, top: bet.y, transform: `translate(-50%,-50%) scale(${L.s})` }}>
                             <div className="flex items-center gap-1 bg-black/60 rounded-full pl-1 pr-2 py-0.5 whitespace-nowrap">
                               {free ? <ChipIcon className="text-[15px]" /> : <UsdcIcon className="text-[15px]" />}
-                              <span className="font-display text-[13px] text-white">
+                              <span className={`font-display text-[13px] ${free ? "text-white" : "text-win"}`}>
                                 {settings.units === "bb" ? fmtBB(s.bet, def.bb) : free ? fmtChips(s.bet) : fmtUsd(s.bet).replace("$", "")}
                               </span>
                             </div>
@@ -678,7 +680,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                       ) : (
                         <>
                           <span>You have</span>
-                          {info ? <Usdc v={spendableOf(info)} className="text-white font-semibold" /> : <span>…</span>}
+                          {info ? <Usdc v={spendableOf(info)} className="text-win font-semibold" /> : <span>…</span>}
                           <span>USDC.</span>
                           <DepositLink className="text-gold hover:underline">Deposit</DepositLink>
                         </>
@@ -920,7 +922,7 @@ function SeatView({
           {status ? (
             <span className="text-[11px] font-semibold text-white/60">{status}</span>
           ) : (
-            <span className="font-display text-gold text-[14px]">{s.allIn ? "ALL-IN" : <Money v={s.stack} />}</span>
+            <span className="font-display text-gold text-[14px]">{s.allIn ? "ALL-IN" : <Money v={s.stack} tone />}</span>
           )}
         </div>
         {isTurn && (
@@ -1155,14 +1157,14 @@ function BuyInModal({
         <div className="flex justify-between text-sm">
           <span className="text-muted">{free ? "Free chips" : "Wallet balance"}</span>
           <span className="font-display text-white">
-            <Money v={balance} />
+            <Money v={balance} tone={!free} />
             {free ? "" : " USDC"}
           </span>
         </div>
         {enough ? (
           <>
             <div className="text-center font-display text-4xl text-gold">
-              <Money v={v} />
+              <Money v={v} tone />
             </div>
             <input
               type="range"

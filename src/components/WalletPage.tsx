@@ -82,7 +82,7 @@ export default function WalletPage() {
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-[200px]">
             <div className="text-xs text-muted font-medium uppercase tracking-wide">Balance</div>
-            <div className="font-display text-4xl mt-1">{info ? <Usdc v={total} className="gap-2" /> : "…"}</div>
+            <div className="font-display text-4xl mt-1">{info ? <Usdc v={total} className="gap-2 text-win" /> : "…"}</div>
             {(saved > 0 || chips > 0) && info && (
               <div className="text-muted text-sm mt-1">
                 {saved > 0 && (
@@ -93,7 +93,7 @@ export default function WalletPage() {
                 {saved > 0 && chips > 0 && " · "}
                 {chips > 0 && (
                   <>
-                    <span className="text-gold">{fmtUsd(chips)}</span> at tables
+                    <span className="text-win">{fmtUsd(chips)}</span> at tables
                   </>
                 )}
               </div>
@@ -129,7 +129,7 @@ export default function WalletPage() {
             {atTables.map((t) => (
               <a key={t.tableId} href={`/table/${t.tableId}`} className="flex justify-between text-[#c3c6da] hover:text-white">
                 <span>{t.name}</span>
-                <span className="font-medium">{fmtUsd(t.stack + t.inPot)}</span>
+                <span className="font-medium text-win">{fmtUsd(t.stack + t.inPot)}</span>
               </a>
             ))}
           </div>

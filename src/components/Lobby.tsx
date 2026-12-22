@@ -130,7 +130,7 @@ export default function Lobby() {
             <b className="text-white font-medium">{data ? seated : "…"}</b> seated
           </span>
           <span>
-            <b className="text-gold font-medium">{data ? fmtUsd(inPlay) : "…"}</b> in play
+            <b className="text-win font-medium">{data ? fmtUsd(inPlay) : "…"}</b> in play
           </span>
         </div>
       </div>

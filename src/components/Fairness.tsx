@@ -83,9 +83,9 @@ export default function Fairness() {
         <div className="font-display text-base mb-3">Reserves</div>
         {res ? (
           <div className="grid sm:grid-cols-4 gap-3">
-            <Box label="Escrow USDC" value={fmtUsd(res.usdc)} />
-            <Box label="Chips in play" value={fmtUsd(res.inPlay)} />
-            <Box label="Pending cash-outs" value={fmtUsd(res.owed)} />
+            <Box label="Escrow USDC" value={fmtUsd(res.usdc)} color="text-win" />
+            <Box label="Chips in play" value={fmtUsd(res.inPlay)} color="text-win" />
+            <Box label="Pending cash-outs" value={fmtUsd(res.owed)} color="text-win" />
             <Box label="Status" value={solvent ? "Fully backed" : "Check escrow"} color={solvent ? "text-win" : "text-red-400"} />
             <div className="sm:col-span-4 text-sm text-muted">
               Escrow:{" "}

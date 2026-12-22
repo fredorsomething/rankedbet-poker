@@ -72,7 +72,7 @@ function useHere() {
 
 function Stack({ t }: { t: MyTable }) {
   return (
-    <span className="text-gold flex items-center gap-1 font-semibold text-sm">
+    <span className={`${t.currency === "chips" ? "text-gold" : "text-win"} flex items-center gap-1 font-semibold text-sm`}>
       {t.currency === "chips" ? <ChipIcon /> : <UsdcIcon />}
       {fmtStack(t, t.stack).replace("$", "")}
     </span>

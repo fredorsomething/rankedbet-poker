@@ -149,7 +149,7 @@ export default function Players() {
           </div>
           <div className="divide-y divide-line">
             {top?.map((r, i) => (
-              <div key={r.username} className={`flex items-center gap-2.5 px-4 py-2 ${i < 3 ? "bg-gold/[.04]" : ""}`}>
+              <div key={r.username} className="flex items-center gap-2.5 px-4 py-2">
                 <div className="w-7 flex justify-center font-display text-muted">
                   <Place i={i} size={20} />
                 </div>

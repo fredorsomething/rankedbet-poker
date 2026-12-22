@@ -120,7 +120,7 @@ export default function PlayerHistory({ username }: { username: string }) {
         </div>
         <PnlChart points={pts} currency={cur} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-          <Mini label="Avg pot" value={f(data.stats.avgPot)} />
+          <Mini label="Avg pot" value={f(data.stats.avgPot)} color={cur === "usdc" ? "text-win" : undefined} />
           <Mini label="Best hand" value={f(data.stats.bestWin, true)} color="text-win" />
           <Mini label="Worst hand" value={f(data.stats.worstLoss, true)} color="text-lose" />
           <Mini label="Hand P&L" value={f(data.stats.net, true)} color={data.stats.net >= 0 ? "text-win" : "text-lose"} />
@@ -160,7 +160,7 @@ export default function PlayerHistory({ username }: { username: string }) {
                         #{h.handNo} · {h.players}p
                       </span>
                       <div className="text-xs text-muted sm:hidden">
-                        {ago(h.at)} · pot {f(h.pot)}
+                        {ago(h.at)} · pot <span className={cur === "usdc" ? "text-win" : ""}>{f(h.pot)}</span>
                       </div>
                     </td>
                     <td className="px-2 py-2.5">
@@ -188,7 +188,7 @@ export default function PlayerHistory({ username }: { username: string }) {
                         <span className="text-xs text-muted">Preflop</span>
                       )}
                     </td>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">{f(h.pot)}</td>
+                    <td className={`px-2 py-2.5 text-right whitespace-nowrap hidden sm:table-cell ${cur === "usdc" ? "text-win" : ""}`}>{f(h.pot)}</td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap">
                       <div className={`font-semibold ${h.net > 0 ? "text-win" : h.net < 0 ? "text-lose" : "text-muted"}`}>
                         {h.won ? "Won " : h.net < 0 ? "Lost " : ""}

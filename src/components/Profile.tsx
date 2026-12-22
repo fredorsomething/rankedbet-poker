@@ -90,11 +90,11 @@ export default function Profile({ username }: { username: string }) {
     ["Hands", u.handsPlayed.toLocaleString()],
     ["Win rate", `${winRate}%`],
     ["Net profit", fmtUsd(u.netProfit, { sign: true }), u.netProfit >= 0 ? "text-win" : "text-red-400"],
-    ["Biggest pot", fmtUsd(u.biggestPot), "text-gold"],
-    ["Wagered", fmtUsd(u.totalWagered)],
+    ["Biggest pot", fmtUsd(u.biggestPot), "text-win"],
+    ["Wagered", fmtUsd(u.totalWagered), "text-win"],
     ["Streak", `${u.dailyStreak}d`],
-    ["Tips in", fmtUsd(u.tipsReceived)],
-    ["Tips out", fmtUsd(u.tipsSent)],
+    ["Tips in", fmtUsd(u.tipsReceived), "text-win"],
+    ["Tips out", fmtUsd(u.tipsSent), "text-win"],
   ];
   const earned = Object.values(BADGES).filter((b) => u.badges.includes(b.key));
 
