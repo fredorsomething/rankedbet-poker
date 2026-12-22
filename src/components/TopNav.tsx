@@ -38,18 +38,18 @@ const NAV = [
 
 const item = "flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-panel2";
 
-/** Text logo: "rankedbet.com". */
+/** Text logo: "rankedbet.com". When there's no room, the text wraps out of sight and only the mark stays. */
 export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <Link
       href="/"
       aria-label="rankedbet.com"
       translate="no"
-      className={`notranslate shrink-0 flex items-center font-bold tracking-tight text-white leading-none ${size === "sm" ? "gap-2 text-[16px]" : "gap-2 sm:gap-2.5 text-[15px] sm:text-[19px]"}`}
+      className={`notranslate flex flex-wrap items-center overflow-hidden font-bold tracking-tight text-white leading-none ${size === "sm" ? "h-6 min-w-6 gap-2 text-[16px]" : "h-7 sm:h-8 min-w-7 sm:min-w-8 gap-x-1.5 sm:gap-x-2.5 text-sm sm:text-[19px]"}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- 5 KB mark, no optimiser needed */}
       <img src="/logo-mark.webp" alt="" width={48} height={48} className={size === "sm" ? "w-6 h-6" : "w-7 h-7 sm:w-8 sm:h-8"} />
-      <span>
+      <span className={`flex items-center ${size === "sm" ? "h-6" : "h-7 sm:h-8"}`}>
         rankedbet<span className="text-gold">.com</span>
       </span>
     </Link>
@@ -66,9 +66,9 @@ export default function TopNav() {
   const canClaim = me && (me.lastDaily !== new Date().toISOString().slice(0, 10) || me.chipsClaimable);
 
   return (
-    <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-3 px-3 sm:px-5">
+    <header className="h-[64px] border-b border-line bg-[#0b0c14]/95 backdrop-blur flex items-center gap-2 sm:gap-3 px-2.5 sm:px-5">
       <Logo />
-      <nav className="hidden md:flex items-center gap-1 ml-5">
+      <nav className="hidden md:flex items-center gap-1 lg:ml-3">
         {NAV.map((n) => {
           const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
           return (
@@ -78,14 +78,14 @@ export default function TopNav() {
               className={`relative flex items-center text-sm font-medium px-3 py-2 rounded-lg ${active ? "bg-white/[.08] text-white" : "text-[#a9adc6] hover:text-white"}`}
               title={n.label}
             >
-              <n.icon size={18} stroke={1.8} className="lg:mr-1.5" />
-              <span className="hidden lg:inline">{n.label}</span>
+              <n.icon size={18} stroke={1.8} className="min-[1360px]:mr-1.5" />
+              <span className="hidden min-[1360px]:inline">{n.label}</span>
               {n.href === "/rewards" && canClaim && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" />}
             </Link>
           );
         })}
       </nav>
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+      <div className="ml-auto shrink-0 flex items-center gap-1 sm:gap-2">
         {/* signed in, settings live in the profile menu; signed out there's no menu, so keep a button */}
         {!(ready && authenticated && me) && (
           <button
@@ -103,7 +103,7 @@ export default function TopNav() {
             <Link
               href="/rewards"
               title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables"}
-              className="relative hidden sm:flex items-center gap-1.5 bg-panel2 border border-line rounded-lg px-3 py-1.5 hover:border-violet/60"
+              className="relative hidden lg:flex items-center gap-1.5 bg-panel2 border border-line rounded-lg px-3 py-1.5 hover:border-violet/60"
             >
               <ChipIcon className="text-lg" />
               <span className="text-[15px] font-semibold text-white">{fmtChips(me.playChips)}</span>
@@ -111,12 +111,12 @@ export default function TopNav() {
             </Link>
             <Link
               href="/wallet"
-              className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-lg px-2 sm:px-3 py-1.5 hover:border-violet/60"
+              className="flex items-center gap-1 sm:gap-2 bg-panel2 border border-line rounded-lg px-2 sm:px-3 h-9 sm:h-[38px] hover:border-violet/60"
             >
-              <UsdcIcon className="text-lg" />
-              <span className="text-[15px] font-semibold text-win">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
+              <UsdcIcon className="text-base sm:text-lg" />
+              <span className="text-[13px] sm:text-[15px] font-semibold text-win">{info ? fmtUsd(spendableOf(info)) : "…"}</span>
               {info?.earn?.on && info.earn.value > 0 && (
-                <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-win -ml-1">
+                <span title={`Earning ${(info.earn.apy * 100).toFixed(2)}% APY`} className="text-win -ml-1 max-sm:hidden">
                   <IconTrendingUp size={15} stroke={2.2} />
                 </span>
               )}
@@ -124,7 +124,7 @@ export default function TopNav() {
             <button
               type="button"
               title="Deposit"
-              className="btn btn-green !py-1.5 !px-3 text-sm max-sm:!px-2.5"
+              className="btn btn-green !py-1.5 !px-3 text-sm max-sm:!px-0 max-sm:w-9 max-sm:h-9"
               disabled={!deposit.ready}
               onClick={() => deposit.ready && deposit.open()}
             >
@@ -134,10 +134,12 @@ export default function TopNav() {
             <div className="relative">
               <button
                 onClick={() => setMenu((v) => !v)}
-                className="flex items-center gap-1.5 sm:gap-2 bg-panel2 border border-line rounded-lg px-1.5 sm:px-2 py-1.5"
+                className="flex items-center gap-1 sm:gap-2 bg-panel2 border border-line rounded-lg px-1.5 sm:px-2 h-9 sm:h-[38px]"
               >
                 <Avatar a={me.avatar} size={22} />
-                <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />
+                <span className="max-[350px]:hidden inline-flex">
+                  <LevelShield level={levelFromXp(me.xp)} owner={me.owner} />
+                </span>
               </button>
               {menu && (
                 <div className="absolute right-0 mt-2 w-48 panel p-1.5 shadow-2xl" onMouseLeave={() => setMenu(false)}>

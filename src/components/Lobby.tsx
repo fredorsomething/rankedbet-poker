@@ -197,17 +197,20 @@ function Pair({ t, a, b, sep = "/" }: { t: { currency: Currency }; a: number; b:
   return isFree(t) ? <ChipsPair a={a} b={b} sep={sep} /> : <UsdcPair a={a} b={b} sep={sep} />;
 }
 
+/** Narrow lists stack: name and seats on top, blinds and buy-in under them, Join down the right. */
 const COLS = "grid grid-cols-[1fr_auto_auto] @[600px]:grid-cols-[minmax(106px,1fr)_1.1fr_1.45fr_1.3fr_auto] gap-x-3 @[600px]:gap-x-4";
 
 function TableList({ tables }: { tables: LobbyTable[] }) {
   return (
     <div className="panel overflow-hidden @container">
-      <div className={`${COLS} px-3 @[600px]:px-5 py-2.5 text-xs uppercase tracking-wide text-muted border-b border-line`}>
-        <span>Table</span>
-        <span className="hidden @[600px]:block">Blinds</span>
-        <span className="hidden @[600px]:block">Buy-in</span>
-        <span>Players</span>
-        <span className="w-[76px] @[600px]:w-[92px]" />
+      <div className="hidden @[600px]:block border-b border-line">
+        <div className={`${COLS} px-5 py-2.5 text-xs uppercase tracking-wide text-muted`}>
+          <span>Table</span>
+          <span>Blinds</span>
+          <span>Buy-in</span>
+          <span>Players</span>
+          <span className="w-[92px]" />
+        </div>
       </div>
       {tables.map((t) => (
         <Row key={t.id} t={t} />
@@ -223,7 +226,7 @@ function Row({ t }: { t: LobbyTable }) {
   return (
     <Link
       href={`/table/${t.id}`}
-      className={`${COLS} items-center px-3 @[600px]:px-5 py-3 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors`}
+      className={`${COLS} items-center gap-y-2 px-3 @[600px]:px-5 py-3 border-b border-line last:border-b-0 hover:bg-white/[.03] transition-colors`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
@@ -231,25 +234,26 @@ function Row({ t }: { t: LobbyTable }) {
           {live && <span className="w-1.5 h-1.5 rounded-full bg-win shrink-0" title="Hand in progress" />}
         </div>
         <div className="text-[13px] text-muted truncate">
-          <span className="hidden @[600px]:inline">{t.game === "plo" ? "Omaha" : "Hold'em"} · </span>
-          {t.maxSeats === 2 ? "HU" : `${t.maxSeats}-max`}
-          <span className="@[600px]:hidden">
-            {" "}
-            ·{" "}
-            <span className={`text-[15px] ${money}`}>
-              <Pair t={t} a={t.sb} b={t.bb} />
-            </span>
-          </span>
+          {t.game === "plo" ? "Omaha" : "Hold'em"} · {t.maxSeats === 2 ? "HU" : `${t.maxSeats}-max`}
         </div>
       </div>
-      <div className={`hidden @[600px]:block text-[15px] @[760px]:text-lg whitespace-nowrap ${money}`}>
-        <Pair t={t} a={t.sb} b={t.bb} />
-      </div>
-      <div className={`hidden @[600px]:block text-[15px] @[760px]:text-lg whitespace-nowrap ${money}`}>
-        <Pair t={t} a={t.minBuyin} b={t.maxBuyin} sep="–" />
+      <div className="@[600px]:contents row-start-2 col-start-1 col-span-2 flex gap-x-5">
+        {(
+          [
+            ["Blinds", t.sb, t.bb, "/"],
+            ["Buy-in", t.minBuyin, t.maxBuyin, "–"],
+          ] as const
+        ).map(([label, a, b, sep]) => (
+          <div key={label}>
+            <div className="@[600px]:hidden text-[11px] text-muted leading-tight">{label}</div>
+            <div className={`text-[14px] max-[340px]:text-[13px] @[600px]:text-[15px] @[760px]:text-lg whitespace-nowrap ${money}`}>
+              <Pair t={t} a={a} b={b} sep={sep} />
+            </div>
+          </div>
+        ))}
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex gap-1 @[760px]:gap-1.5 max-[400px]:hidden">
+        <div className="flex gap-1 @[760px]:gap-1.5 max-[350px]:hidden">
           {t.seats.map((s, i) => (
             <span key={i} title={s?.username} className={`w-2.5 h-2.5 @[760px]:w-3 @[760px]:h-3 rounded-full ${s ? "bg-win" : "bg-white/12"}`} />
           ))}
@@ -258,7 +262,9 @@ function Row({ t }: { t: LobbyTable }) {
           {t.players}/{t.maxSeats}
         </span>
       </div>
-      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-2 !px-0 w-[76px] @[600px]:w-[92px] text-base`}>{full ? "Watch" : "Join"}</span>
+      <span className={`btn ${full ? "btn-dark" : "btn-green"} !py-2 !px-0 w-[68px] @[600px]:w-[92px] text-base row-span-2 @[600px]:row-span-1`}>
+        {full ? "Watch" : "Join"}
+      </span>
     </Link>
   );
 }
