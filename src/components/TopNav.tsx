@@ -41,8 +41,16 @@ const item = "flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-panel2";
 /** Text logo: "rankedbet.com". */
 export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
-    <Link href="/" className={`shrink-0 font-bold tracking-tight text-white leading-none ${size === "sm" ? "text-[16px]" : "text-[15px] sm:text-[19px]"}`}>
-      rankedbet<span className="text-gold">.com</span>
+    <Link
+      href="/"
+      aria-label="rankedbet.com"
+      className={`shrink-0 flex items-center font-bold tracking-tight text-white leading-none ${size === "sm" ? "gap-2 text-[16px]" : "gap-2 sm:gap-2.5 text-[15px] sm:text-[19px]"}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- 5 KB mark, no optimiser needed */}
+      <img src="/logo-mark.webp" alt="" width={48} height={48} className={size === "sm" ? "w-6 h-6" : "w-7 h-7 sm:w-8 sm:h-8"} />
+      <span>
+        rankedbet<span className="text-gold">.com</span>
+      </span>
     </Link>
   );
 }

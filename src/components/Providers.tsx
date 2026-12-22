@@ -135,7 +135,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           theme: "dark",
           accentColor: "#8b5cf6",
           walletChainType: "solana-only",
-          landingHeader: "Sign in to RankedBet",
+          landingHeader: "Sign in to rankedbet.com",
+          logo: "/logo-192.png",
           loginMessage: "No KYC. No rake. Your chips stay in your wallet.",
         },
         embeddedWallets: {

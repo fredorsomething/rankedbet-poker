@@ -60,7 +60,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 "@id": "https://rankedbet.com/#org",
                 name: "rankedbet.com",
                 url: "https://rankedbet.com",
-                logo: "https://rankedbet.com/opengraph-image",
+                logo: "https://rankedbet.com/logo-512.png",
                 sameAs: [SITE.socials.x, SITE.socials.discord].filter(Boolean),
               },
               {

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Shared bits for the share images (Open Graph / X cards). */
@@ -23,10 +24,22 @@ export async function bannerDataUri() {
 
 export const C = { bg: "#0b0c14", panel: "#14151f", line: "#262838", muted: "#9a9db5", gold: "#ffb800", green: "#22c55e" };
 
+let _mark: string | null = null;
+/** The RB mark as a data URI (read once). */
+export function markDataUri() {
+  if (!_mark) _mark = `data:image/png;base64,${readFileSync(join(process.cwd(), "src/app/_og/mark.png")).toString("base64")}`;
+  return _mark;
+}
+
 export function Wordmark({ size = 34 }: { size?: number }) {
+  const m = Math.round(size * 1.35);
   return (
-    <div style={{ display: "flex", fontSize: size, fontWeight: 700, letterSpacing: -0.5, color: "white" }}>
-      rankedbet<span style={{ color: C.gold }}>.com</span>
+    <div style={{ display: "flex", alignItems: "center", gap: Math.round(size * 0.35), fontSize: size, fontWeight: 700, letterSpacing: -0.5, color: "white" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={markDataUri()} width={m} height={m} alt="" />
+      <div style={{ display: "flex" }}>
+        rankedbet<span style={{ color: C.gold }}>.com</span>
+      </div>
     </div>
   );
 }
