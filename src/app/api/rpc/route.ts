@@ -1,4 +1,4 @@
-import { RPC_URL } from "@/lib/solana";
+import { rpcFetch } from "@/lib/solana";
 
 /**
  * Read-only Solana RPC for the browser. The embedded wallet calls this to price and preview the
@@ -62,6 +62,6 @@ export async function POST(req: Request) {
   if (!calls.length || calls.length > MAX_BATCH) return fail(400, "Batch too large");
   if (calls.some((c) => typeof c?.method !== "string" || !ALLOWED.has(c.method))) return fail(403, "Method not allowed");
 
-  const r = await fetch(RPC_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+  const r = await rpcFetch(JSON.stringify(body));
   return new Response(r.body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }

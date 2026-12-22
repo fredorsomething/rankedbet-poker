@@ -8,11 +8,34 @@ import { privyCreateSolanaWallet, privySignSolanaTransaction } from "./privy";
 
 const MINT = new PublicKey(USDC_MINT);
 
-export const RPC_URL = process.env.SOLANA_RPC_URL || (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com");
+const PUBLIC_RPC = CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com";
+export const RPC_URL = process.env.SOLANA_RPC_URL || PUBLIC_RPC;
+// Sent with every RPC request, so a provider key limited to our domain accepts server calls too.
+const RPC_HEADERS = { Origin: "https://rankedbet.com", Referer: "https://rankedbet.com/" };
+
+let refusedUntil = 0;
+/**
+ * POST to our RPC provider; if it refuses the key (401/403), use the public endpoint for the next
+ * 5 minutes so the game keeps working, and log it.
+ */
+export async function rpcFetch(body: string, signal?: AbortSignal): Promise<Response> {
+  const init = { method: "POST", headers: { "content-type": "application/json", ...RPC_HEADERS }, body, signal, cache: "no-store" as const };
+  if (RPC_URL !== PUBLIC_RPC && Date.now() > refusedUntil) {
+    const r = await fetch(RPC_URL, init);
+    if (r.status !== 401 && r.status !== 403) return r;
+    refusedUntil = Date.now() + 5 * 60_000;
+    console.error(`RPC provider refused the request (${r.status}); using the public endpoint for 5 minutes`);
+  }
+  return fetch(PUBLIC_RPC, init);
+}
 
 let _conn: Connection | null = null;
 export function connection() {
-  if (!_conn) _conn = new Connection(RPC_URL, "confirmed");
+  if (!_conn)
+    _conn = new Connection(RPC_URL, {
+      commitment: "confirmed",
+      fetch: (async (_url: string, init?: RequestInit) => rpcFetch(String(init?.body ?? ""), init?.signal ?? undefined)) as unknown as typeof fetch,
+    });
   return _conn;
 }
 
