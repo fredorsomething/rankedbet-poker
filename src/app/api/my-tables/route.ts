@@ -2,7 +2,7 @@ import { handle, ok } from "@/lib/api";
 import { authUserId } from "@/lib/auth";
 import { TABLES, type TableDef } from "@/lib/config";
 import { db } from "@/lib/db";
-import type { TableState } from "@/lib/poker/engine";
+import { shuffleFor, type TableState } from "@/lib/poker/engine";
 
 const BETTING = ["preflop", "flop", "turn", "river"];
 
@@ -30,6 +30,7 @@ export const GET = handle(async (req: Request) => {
         deadline: betting && state.toAct === i ? state.deadline : null,
         inHand: betting && seat.inHand && !seat.folded,
         def,
+        fair: shuffleFor(state, uid),
       };
     })
     .filter(Boolean);

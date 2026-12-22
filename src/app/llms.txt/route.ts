@@ -17,7 +17,7 @@ Key facts:
 - Withdrawals: onchain USDC transfer to any Solana address, minimum $1, up to five per day.
 - Games: NLH $0.01/$0.02 to $1/$2; PLO $0.02/$0.05 to $0.50/$1; 6-max and heads-up; private tables shared by link or code.
 - Free tables with 1,000 free chips a day. XP, levels, rank badges, leaderboards, global chat.
-- Provably fair: SHA-256 commitment to each hand's seed before the deal, seed revealed after.
+- Provably fair: all 52 cards are sealed with SHA-256 before the deal and players' random numbers decide which are dealt. Shown cards can be verified; folded cards stay private.
 - 18+ only. Players must follow their local laws.
 
 ## Play

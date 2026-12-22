@@ -153,9 +153,10 @@ export default function TermsPage() {
           the start of a hand.
         </li>
         <li>
-          <strong>Provably fair shuffling.</strong> Each deck is shuffled from a random seed. A cryptographic hash of the seed is published before the hand is
-          dealt and the seed is revealed afterwards, so anyone can check the deal on the <Link href="/fairness">Provably Fair</Link> page. The outcome of every
-          hand is determined by that shuffle and the players&apos; actions.
+          <strong>Provably fair shuffling.</strong> Each card in a deck is sealed with a cryptographic hash before the hand is dealt, and random numbers from
+          the players&apos; browsers are mixed in to decide which sealed cards are dealt. If a player&apos;s number doesn&apos;t arrive in time, the hand goes
+          ahead without it. Cards that were shown can be checked afterwards on the <Link href="/fairness">Provably Fair</Link> page; folded cards stay private.
+          The outcome of every hand is determined by that shuffle and the players&apos; actions.
         </li>
         <li>
           <strong>Interface errors.</strong> A display glitch, animation error or out-of-date screen does not entitle you to any pot or result. The game state

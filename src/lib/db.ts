@@ -196,6 +196,8 @@ create table if not exists hands (
   players jsonb not null,
   created_at timestamptz not null default now()
 );
+-- who was dealt in and whose numbers were mixed in; null for hands before the sealed-card shuffle
+alter table hands add column if not exists fair jsonb;
 create index if not exists hands_table_idx on hands (table_id, id desc);
 create index if not exists hands_players_idx on hands using gin (players jsonb_path_ops);
 

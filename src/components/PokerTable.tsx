@@ -6,6 +6,7 @@ import { ACTION_MS, CHIP, fmtChips, fmtUsd, isFree, type Currency, type TableDef
 import type { TableView } from "@/lib/poker/engine";
 import { BOT_INFO, BOT_LEVELS, botLevelOf, type BotLevel } from "@/lib/poker/botIds";
 import { bestHand } from "@/lib/poker/evaluator";
+import { takePart } from "@/lib/shuffleClient";
 import { useApp } from "./Providers";
 import { useMyTables } from "./MyTables";
 import { ChipIcon, Chips, ChipsPair, useFreeChips } from "./FreeChips";
@@ -157,6 +158,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
     setOffset(r.serverTime - Date.now());
     setView(r.view);
     setBase((b) => b ?? { hand: r.view.handNo, board: r.view.board.length, done: r.view.phase === "complete" });
+    if (r.view.mySeat >= 0) void takePart(api, def.id, r.view).then((v) => v && setView(v));
   }, [api, def.id]);
   usePoll(load, 1000, [authenticated, me?.id]);
 
@@ -474,7 +476,7 @@ export default function PokerTable({ def, variant = "page", onClose }: { def: Ta
                       {/* shown above the board so it never sits on the watermark below it */}
                       {view?.phase === "waiting" && (
                         <div className="bg-black/35 rounded-full px-3.5 py-0.5 text-white/75 text-sm font-semibold whitespace-nowrap">
-                          {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Next hand starting…"}
+                          {view.seats.filter((s) => s && s.status === "active").length < 2 ? "Waiting for players…" : "Shuffling…"}
                         </div>
                       )}
                     </div>
@@ -775,14 +777,8 @@ function HandLog({ view, defId }: { view: TableView | null; defId: string }) {
         <div className="text-[11px] font-semibold uppercase tracking-wide text-muted/80">Provably fair</div>
         {view?.seedHash && (
           <div>
-            Hand #{view.handNo} commitment:
+            Hand #{view.handNo} deck fingerprint:
             <div className="font-mono break-all text-[#7d8199] line-clamp-2">{view.seedHash}</div>
-          </div>
-        )}
-        {view?.lastHand && (
-          <div>
-            Hand #{view.lastHand.handNo} seed:
-            <div className="font-mono break-all text-[#7d8199] line-clamp-2">{view.lastHand.seed}</div>
           </div>
         )}
         <Link href={`/fairness?table=${defId}`} className="text-gold/80 hover:text-gold hover:underline">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ACTION_MS, fmtChips, fmtUsd, type Currency, type TableDef } from "@/lib/config";
+import { takePart, type ShuffleState } from "@/lib/shuffleClient";
 import { ChipIcon } from "./FreeChips";
 import { UsdcIcon } from "./Usdc";
 import { useApp } from "./Providers";
@@ -20,6 +21,7 @@ export type MyTable = {
   deadline: number | null;
   inHand: boolean;
   def: TableDef;
+  fair: ShuffleState;
 };
 
 type Last = { id: string; name: string };
@@ -40,7 +42,10 @@ export function MyTablesProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     if (!authenticated) return setTables([]);
     const r = await api<{ tables: MyTable[] }>("/api/my-tables").catch(() => null);
-    if (r) setTables(r.tables);
+    if (!r) return;
+    setTables(r.tables);
+    // tables not on screen still get your numbers mixed into their shuffles
+    for (const t of r.tables) if (t.status !== "reserved") void takePart(api, t.id, t.fair);
   }, [authenticated, api]);
   usePoll(refresh, 2500, [authenticated]);
 

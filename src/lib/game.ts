@@ -22,6 +22,7 @@ import {
 import { BADGES, levelFromXp, XP } from "./progression";
 import { BOT_INFO, BOT_PREFIX, botLevelOf, botName, isBotId, type BotLevel } from "./poker/botIds";
 import { decide, thinkMs, type BotView } from "./poker/bots";
+import { openNumber, proofOf, type FairRecord } from "./poker/fair";
 import { processPayouts } from "./payments";
 
 type Tx = postgres.TransactionSql;
@@ -97,8 +98,8 @@ async function applyEffects(tx: Tx, def: TableDef, s: TableState, fx: Effects, p
     payoutIds.push(r.id);
   }
   for (const h of fx.hands) {
-    await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players)
-             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(h.players as never)})`;
+    await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players, fair)
+             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(h.players as never)}, ${h.fair ? tx.json(h.fair as never) : null})`;
     for (const p of h.players) {
       const net = p.won - p.contributed;
       const wonHand = p.won > 0;
@@ -144,8 +145,8 @@ async function applyFreeEffects(tx: Tx, def: TableDef, s: TableState, fx: Effect
   for (const h of fx.hands) {
     // bots have no account: keep their name in the record so the hand history can show it
     const players = h.players.map((p) => (isBotId(p.userId) ? { ...p, username: s.seats.find((x) => x?.userId === p.userId)?.username ?? "Bot" } : p));
-    await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players)
-             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(players as never)})`;
+    await tx`insert into hands (table_id, hand_no, seed, seed_hash, board, pot, players, fair)
+             values (${def.id}, ${h.handNo}, ${h.seed}, ${h.seedHash}, ${h.board}, ${h.pot}, ${tx.json(players as never)}, ${h.fair ? tx.json(h.fair as never) : null})`;
     // XP only for hands against other people, so levels can't be farmed off bots
     const humans = h.players.filter((p) => !isBotId(p.userId));
     if (humans.length < 2) continue;
@@ -228,6 +229,31 @@ export async function playerAction(userId: string, tableId: string, action: Acti
     }
     return viewFor(s, cfg, userId);
   });
+}
+
+/**
+ * A player's part in the shuffle: open the number they sealed for the locked shuffle, and/or hand in
+ * the sealed number for the one after. A sealed number can't be replaced once it's in.
+ */
+export async function mixShuffle(userId: string, tableId: string, m: { hand?: number; seed?: string; nextHash?: string }) {
+  return withTable(tableId, (s, cfg) => {
+    const me = s.seats.find((x) => x && x.userId === userId);
+    if (!me) throw bad("You are not seated here");
+    if (m.seed && s.lock && s.lock.hand === m.hand) openNumber(s.lock, userId, m.seed);
+    if (m.nextHash && !me.nextHash) me.nextHash = m.nextHash;
+    return { s, cfg };
+  }).then(({ s, cfg }) => viewFor(s, cfg, userId));
+}
+
+/** Everything needed to check a finished hand. Unseals the board, cards shown at showdown and the viewer's own. */
+export async function handProof(tableId: string, handNo: number, userId: string | null) {
+  const sql = await db();
+  const [h] = await sql<{ seed: string; board: string[]; fair: FairRecord | null; players: { userId: string; hole: string[] | null; shown: boolean }[] }[]>`
+    select seed, board, fair, players from hands where table_id = ${tableId} and hand_no = ${handNo} order by id desc limit 1`;
+  if (!h) throw bad("Hand not found", 404);
+  if (!h.fair) throw bad("This hand was played before the new shuffle and can no longer be checked", 410);
+  const show = h.players.filter((p) => p.hole && (p.shown || p.userId === userId)) as { userId: string; hole: string[] }[];
+  return proofOf(h.seed, h.fair, h.board, show);
 }
 
 export async function leaveTable(userId: string, tableId: string) {

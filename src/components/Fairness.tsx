@@ -3,13 +3,17 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EXPLORER_ADDR, TABLES, fmtAmt, fmtUsd, isFree } from "@/lib/config";
+import type { Proof } from "@/lib/poker/fair";
+import { checkHand, type Check } from "@/lib/poker/fairCheck";
+import { seenHand } from "@/lib/shuffleClient";
+import { useApp } from "./Providers";
 import { PlayingCard } from "./ui";
-import { IconCircleCheck, IconCircleX, IconShieldCheck } from "@tabler/icons-react";
+import { IconCircleCheck, IconCircleX, IconInfoCircle, IconShieldCheck } from "@tabler/icons-react";
 
 type Hand = {
   hand_no: number;
-  seed: string;
   seed_hash: string;
+  checkable: boolean;
   board: string[];
   pot: number;
   created_at: string;
@@ -17,41 +21,13 @@ type Hand = {
 };
 type Reserves = { escrow: string; signer: string; usdc: number; sol: number; inPlay: number; owed: number; liabilities: number };
 
-const RANKS = "23456789TJQKA";
-const SUITS = "shdc";
-
-async function sha256(s: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return new Uint8Array(buf);
-}
-const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-
-/** Same algorithm as the server (src/lib/poker/cards.ts). */
-async function deckFromSeed(seed: string) {
-  const deck: string[] = [];
-  for (const s of SUITS) for (const r of RANKS) deck.push(r + s);
-  let counter = 0;
-  const rand = async (max: number) => {
-    const limit = Math.floor(2 ** 48 / max) * max;
-    for (;;) {
-      const h = await sha256(`${seed}:${counter++}`);
-      const n = h[0] * 2 ** 40 + h[1] * 2 ** 32 + h[2] * 2 ** 24 + h[3] * 2 ** 16 + h[4] * 2 ** 8 + h[5];
-      if (n < limit) return n % max;
-    }
-  };
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = await rand(i + 1);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
 export default function Fairness() {
   const params = useSearchParams();
   const [table, setTable] = useState(params.get("table") || TABLES.find((t) => !isFree(t))!.id);
   const [hands, setHands] = useState<Hand[] | null>(null);
   const [res, setRes] = useState<Reserves | null>(null);
-  const [verify, setVerify] = useState<Record<number, { ok: boolean; deck: string[] }>>({});
+  const { api, authenticated } = useApp();
+  const [verify, setVerify] = useState<Record<string, Result>>({});
 
   useEffect(() => {
     fetch(`/api/tables/${table}/hands`)
@@ -65,10 +41,16 @@ export default function Fairness() {
   }, []);
 
   async function check(h: Hand) {
-    const ok = hex(await sha256(h.seed)) === h.seed_hash;
-    setVerify((v) => ({ ...v, [h.hand_no]: { ok, deck: [] } }));
-    const deck = await deckFromSeed(h.seed);
-    setVerify((v) => ({ ...v, [h.hand_no]: { ok, deck } }));
+    const k = `${table}:${h.hand_no}`;
+    const put = (r: Result) => setVerify((v) => ({ ...v, [k]: r }));
+    put({ state: "busy" });
+    try {
+      // signed in, this also opens your own cards from the hand
+      const { proof } = await api<{ proof: Proof }>(`/api/tables/${table}/hands?hand=${h.hand_no}`);
+      put({ state: "done", checks: await checkHand(proof, h.seed_hash, h.board, seenHand(table, h.hand_no)), proof });
+    } catch (e) {
+      put({ state: "error", msg: (e as Error).message });
+    }
   }
 
   const solvent = res ? res.usdc >= res.liabilities : null;
@@ -102,10 +84,12 @@ export default function Fairness() {
 
       <div className="panel p-5 text-sm text-[#c4c7dc]">
         <div className="font-display text-base text-white mb-1.5">Shuffle</div>
-        <p>
-          Each deck comes from a random seed. <code className="text-gold">sha256(seed)</code> is shown before the hand and the seed after it. The deck is a
-          Fisher–Yates shuffle where number <i>j</i> is the first 6 bytes of <code className="text-gold">sha256(seed + &quot;:&quot; + j)</code>.
-        </p>
+        <ol className="list-decimal pl-5 space-y-1.5">
+          <li>Before each hand all 52 cards are sealed one by one, and a fingerprint of the sealed deck is published.</li>
+          <li>Each player&apos;s browser has already sealed a random number. Once the list is published, the browsers open them.</li>
+          <li>Those numbers decide which sealed cards are dealt, so neither we nor any player can pick the cards.</li>
+          <li>Afterwards only the cards that were shown are unsealed. Folded cards stay private.</li>
+        </ol>
       </div>
 
       <div className="panel p-5">
@@ -144,29 +128,62 @@ export default function Fairness() {
                     </div>
                   ))}
                 </div>
-                <button className="chip-btn" onClick={() => check(h)}>
-                  Verify
-                </button>
+                {h.checkable ? (
+                  <button className="chip-btn" disabled={verify[`${table}:${h.hand_no}`]?.state === "busy"} onClick={() => check(h)}>
+                    Verify
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted" title="Played before the new shuffle. Its seed is hidden to protect folded cards.">
+                    Old shuffle
+                  </span>
+                )}
               </div>
-              {verify[h.hand_no] && (
-                <div className="mt-2 text-xs font-mono break-all bg-black/30 rounded-lg p-2.5 space-y-1">
-                  <div>seed: {h.seed}</div>
-                  <div>commitment: {h.seed_hash}</div>
-                  <div className={verify[h.hand_no].ok ? "text-win" : "text-red-400"}>
-                    <span className="inline-flex items-center gap-1.5">
-                      {verify[h.hand_no].ok ? <IconCircleCheck size={15} /> : <IconCircleX size={15} />}
-                      {verify[h.hand_no].ok ? "sha256(seed) matches the commitment" : "mismatch"}
-                    </span>
-                  </div>
-                  {verify[h.hand_no].deck.length > 0 && <div className="text-muted">deck: {verify[h.hand_no].deck.join(" ")}</div>}
-                </div>
-              )}
+              <VerifyResult r={verify[`${table}:${h.hand_no}`]} signedIn={authenticated} />
             </div>
           ))}
           {hands && hands.length === 0 && <div className="text-muted py-4">No hands played at this table yet.</div>}
           {!hands && <div className="text-muted py-4">Loading…</div>}
         </div>
       </div>
+    </div>
+  );
+}
+
+type Result = { state: "busy" } | { state: "error"; msg: string } | { state: "done"; checks: Check[]; proof: Proof };
+
+function VerifyResult({ r, signedIn }: { r?: Result; signedIn: boolean }) {
+  if (!r) return null;
+  if (r.state === "busy") return <div className="mt-2 text-xs text-muted">Checking…</div>;
+  if (r.state === "error") return <div className="mt-2 text-xs text-red-400">{r.msg}</div>;
+  const bad = r.checks.some((c) => c.ok === false);
+  const hands = r.proof.dealt.map((name) => ({ name, cards: r.proof.cards.filter((c) => c.at === "hand" && c.name === name) })).filter((x) => x.cards.length);
+  return (
+    <div className="mt-2 text-xs bg-black/30 rounded-lg p-3 space-y-2">
+      <div className={`font-semibold text-sm ${bad ? "text-red-400" : "text-win"}`}>{bad ? "This hand failed a check" : "This hand checks out"}</div>
+      <ul className="space-y-1">
+        {r.checks.map((c) => (
+          <li key={c.text} className="flex items-start gap-1.5">
+            {c.ok === null ? (
+              <IconInfoCircle size={15} className="shrink-0 text-muted" />
+            ) : c.ok ? (
+              <IconCircleCheck size={15} className="shrink-0 text-win" />
+            ) : (
+              <IconCircleX size={15} className="shrink-0 text-red-400" />
+            )}
+            <span className={c.ok === null ? "text-muted" : ""}>{c.text}</span>
+          </li>
+        ))}
+      </ul>
+      {hands.map((x) => (
+        <div key={x.name} className="flex items-center gap-1.5">
+          <span className="font-semibold">{x.name}</span>
+          {x.cards.map((c) => (
+            <PlayingCard key={c.card} card={c.card} size="sm" />
+          ))}
+        </div>
+      ))}
+      <div className="font-mono break-all text-muted">fingerprint: {r.proof.root}</div>
+      {!signedIn && <div className="text-muted">Sign in to include your own cards.</div>}
     </div>
   );
 }

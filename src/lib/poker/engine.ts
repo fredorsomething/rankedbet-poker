@@ -4,7 +4,8 @@
  * Amounts are integer micro-USDC (1_000_000 = $1).
  */
 import { bestHand } from "./evaluator";
-import { sha256Hex, shuffleFromSeed } from "./cards";
+import { isBotId } from "./botIds";
+import { finalDeck, rootOf, type FairRecord, type ShuffleLock } from "./fair";
 
 export type SitoutReason = "timeout" | "disconnect" | "manual" | "broke";
 
@@ -31,6 +32,8 @@ export type Seat = {
   lastSeen: number;
   sitoutSince: number | null;
   sitoutReason: SitoutReason | null;
+  /** the player's sealed random number for the next shuffle that gets locked */
+  nextHash?: string | null;
 };
 
 export type Phase = "waiting" | "preflop" | "flop" | "turn" | "river" | "complete";
@@ -53,8 +56,13 @@ export type TableState = {
   seed: string | null;
   seedHash: string | null;
   winners: Winner[];
-  lastHand: { handNo: number; seed: string; seedHash: string; board: string[]; winners: Winner[] } | null;
+  lastHand: { handNo: number; seedHash: string; board: string[]; winners: Winner[] } | null;
   log: string[];
+  /** the next hand's sealed shuffle, and how this hand's was made (see fair.ts) */
+  lock?: ShuffleLock | null;
+  fair?: FairRecord | null;
+  /** before a first hand: how long to wait for players' sealed numbers */
+  collectUntil?: number | null;
   /** when the computer player to act will make its move (free tables) */
   botAt?: number | null;
 };
@@ -92,7 +100,9 @@ function maxRaiseTo(s: TableState, cfg: TableConfig, seat: Seat) {
 export type HandSummary = {
   handNo: number;
   seed: string;
+  /** fingerprint of the sealed deck, published before the deal */
   seedHash: string;
+  fair: FairRecord | null;
   board: string[];
   pot: number;
   showdown: boolean;
@@ -120,6 +130,9 @@ export const DISCONNECT_MS = 45_000;
 export const SITOUT_KICK_MS = 5 * 60_000;
 export const SHOWDOWN_MS = 6_000;
 export const UNCONTESTED_MS = 3_000;
+/** Longest wait for sealed numbers before a table's first hand, and for players to open them. */
+export const COLLECT_MS = 2_000;
+export const OPEN_MS = 4_000;
 
 export function emptyState(maxSeats: number): TableState {
   return {
@@ -204,7 +217,7 @@ function eligibleForHand(seat: Seat, cfg: TableConfig) {
   return seat.status === "active" && !seat.leaving && seat.stack >= cfg.bb;
 }
 
-export function startHand(s: TableState, cfg: TableConfig, now: number, seed: string, fx: Effects): boolean {
+export function startHand(s: TableState, cfg: TableConfig, now: number, shuffle: ShuffleLock, fx: Effects): boolean {
   const players = s.seats.map((x, i) => (x && eligibleForHand(x, cfg) ? i : -1)).filter((i) => i >= 0);
   if (players.length < 2) return false;
 
@@ -212,9 +225,11 @@ export function startHand(s: TableState, cfg: TableConfig, now: number, seed: st
   s.phase = "preflop";
   s.board = [];
   s.winners = [];
-  s.seed = seed;
-  s.seedHash = sha256Hex(seed);
-  s.deck = shuffleFromSeed(seed);
+  s.seed = shuffle.seed;
+  s.seedHash = shuffle.root;
+  s.deck = finalDeck(shuffle);
+  s.lock = null;
+  s.collectUntil = null;
   for (const seat of s.seats) {
     if (!seat) continue;
     seat.inHand = false;
@@ -239,15 +254,18 @@ export function startHand(s: TableState, cfg: TableConfig, now: number, seed: st
     s.bbSeat = nextIdx(s, s.sbSeat, inHand);
   }
   // deal two (Hold'em) or four (Omaha) cards each, starting left of the button
+  const dealt: FairRecord["dealt"] = [];
   let i = s.button;
   for (let round = 0; round < holeCount(cfg); round++) {
     for (let k = 0; k < players.length; k++) {
       i = nextIdx(s, i, inHand);
       const seat = s.seats[i]!;
+      if (round === 0) dealt.push({ userId: seat.userId, name: seat.username });
       seat.hole = seat.hole || [];
       seat.hole.push(s.deck.shift()!);
     }
   }
+  s.fair = { hand: s.handNo, holes: holeCount(cfg), dealt, players: shuffle.players };
   post(s, s.sbSeat, cfg.sb);
   post(s, s.bbSeat, cfg.bb);
   s.seats[s.sbSeat]!.lastAction = "SB";
@@ -349,6 +367,7 @@ function completeHand(
     handNo: s.handNo,
     seed: s.seed!,
     seedHash: s.seedHash!,
+    fair: s.fair?.hand === s.handNo ? s.fair : null,
     board: [...s.board],
     pot,
     showdown: showdownHappened,
@@ -368,7 +387,7 @@ function completeHand(
         };
       }),
   });
-  s.lastHand = { handNo: s.handNo, seed: s.seed!, seedHash: s.seedHash!, board: [...s.board], winners };
+  s.lastHand = { handNo: s.handNo, seedHash: s.seedHash!, board: [...s.board], winners };
   s.phase = "complete";
   s.toAct = null;
   s.deck = [];
@@ -545,6 +564,43 @@ export function leave(s: TableState, cfg: TableConfig, i: number, now: number, f
   }
 }
 
+/** Seal the next hand's deck and fix the list of players' sealed numbers that will be mixed into it. */
+function lockShuffle(s: TableState, now: number, newSeed: () => string) {
+  const seed = newSeed();
+  s.lock = { hand: s.handNo + 1, seed, root: rootOf(seed), until: now + OPEN_MS, players: [] };
+  for (const x of s.seats) {
+    if (!x || !x.nextHash || x.leaving || x.status !== "active") continue;
+    s.lock.players.push({ userId: x.userId, name: x.username, hash: x.nextHash, seed: null });
+    x.nextHash = null; // each number is used once
+  }
+}
+
+/** Is the next shuffle ready to deal? If not, sets the moment to stop waiting for players. */
+function shuffleReady(s: TableState, cfg: TableConfig, now: number, newSeed: () => string): ShuffleLock | null {
+  const ready = s.seats.filter((x): x is Seat => !!x && eligibleForHand(x, cfg));
+  if (ready.length < 2) {
+    s.lock = null;
+    s.collectUntil = null;
+    return null;
+  }
+  if (s.lock?.hand !== s.handNo + 1) {
+    if (ready.some((x) => !isBotId(x.userId) && !x.nextHash)) {
+      s.collectUntil ??= now + COLLECT_MS;
+      if (now < s.collectUntil) {
+        s.deadline = s.collectUntil;
+        return null;
+      }
+    }
+    lockShuffle(s, now, newSeed);
+  }
+  const lock = s.lock!;
+  if (now < lock.until && lock.players.some((p) => !p.seed && ready.some((x) => x.userId === p.userId))) {
+    s.deadline = lock.until;
+    return null;
+  }
+  return lock;
+}
+
 /** Advance time: timeouts, disconnects, between-hand cleanup, new hands. */
 export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, newSeed: () => string) {
   for (let guard = 0; guard < 20; guard++) {
@@ -574,6 +630,8 @@ export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, 
       act(s, cfg, i, canCheck ? "check" : "fold", 0, now, fx);
       continue;
     }
+    // lock the next shuffle as soon as a hand ends, so players can open their numbers during the pause
+    if (s.phase === "complete" && s.lock?.hand !== s.handNo + 1) lockShuffle(s, now, newSeed);
     if (s.phase === "complete" && s.deadline !== null && now >= s.deadline) {
       s.phase = "waiting";
       s.board = [];
@@ -603,8 +661,9 @@ export function tick(s: TableState, cfg: TableConfig, now: number, fx: Effects, 
           x.sitoutReason = "broke";
         }
       });
-      if (startHand(s, cfg, now, newSeed(), fx)) continue;
       s.deadline = null;
+      const shuffle = shuffleReady(s, cfg, now, newSeed);
+      if (shuffle && startHand(s, cfg, now, shuffle, fx)) continue;
     }
     return;
   }
@@ -624,6 +683,22 @@ export function nextDeadline(s: TableState): number | null {
   return ds.length ? Math.min(...ds) : null;
 }
 
+/** The next shuffle as a player's browser may see it. Never includes the server's seed or anyone's opened number. */
+export function shuffleFor(s: TableState, userId: string | null) {
+  const me = userId ? s.seats.find((x) => x && x.userId === userId) : null;
+  return {
+    shuffle: s.lock
+      ? {
+          hand: s.lock.hand,
+          root: s.lock.root,
+          players: s.lock.players.map((p) => ({ name: p.name, hash: p.hash, mine: p.userId === userId, opened: !!p.seed })),
+        }
+      : null,
+    /** the server has no sealed number from you for the shuffle after that */
+    needHash: !!me && !me.nextHash,
+  };
+}
+
 /** Client-safe projection: hides the deck, seed and other players' hole cards. */
 export function viewFor(s: TableState, cfg: TableConfig, userId: string | null) {
   const mySeat = userId ? s.seats.findIndex((x) => x && x.userId === userId) : -1;
@@ -639,7 +714,9 @@ export function viewFor(s: TableState, cfg: TableConfig, userId: string | null) 
     deadline: s.deadline,
     seedHash: s.seedHash,
     winners: s.winners,
-    lastHand: s.lastHand,
+    // older saved states still hold the seed here; it would give away folded cards
+    lastHand: s.lastHand && { handNo: s.lastHand.handNo, seedHash: s.lastHand.seedHash, board: s.lastHand.board, winners: s.lastHand.winners },
+    ...shuffleFor(s, userId),
     log: s.log.slice(-12),
     pot: isBetting(s.phase) ? s.seats.reduce((a, x) => a + (x ? x.contributed : 0), 0) : 0,
     mySeat,

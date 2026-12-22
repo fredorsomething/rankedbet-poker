@@ -10,15 +10,13 @@ export function freshDeck(): string[] {
 }
 
 /**
- * Deterministic, verifiable shuffle. The deck for a hand is derived from a secret
- * server seed: we publish sha256(seed) before the hand and reveal the seed after,
- * so anyone can re-derive the exact deck order.
+ * Deterministic, verifiable shuffle of any list (see fair.ts for how a hand uses it).
  *
  * Fisher-Yates where the j-th random number is the first 6 bytes of
  * sha256(`${seed}:${j}`) interpreted as an integer, reduced with rejection sampling.
  */
-export function shuffleFromSeed(seed: string): string[] {
-  const deck = freshDeck();
+export function shuffleFromSeed<T>(list: T[], seed: string): T[] {
+  const deck = [...list];
   let counter = 0;
   const rand = (maxExclusive: number) => {
     const limit = Math.floor(2 ** 48 / maxExclusive) * maxExclusive;

@@ -121,7 +121,7 @@ export const ARTICLES: Article[] = [
         h: "What happens onchain",
         p: [
           `When you sit down, USDC moves from your wallet to the table. When you stand up, your stack moves back. Withdrawals go from your wallet to any Solana address you choose. Each of these is a real transaction you can look up on a block explorer.`,
-          `The cards themselves are dealt by our server, so play is instant, and each shuffle is [provably fair](/learn/provably-fair-poker): we publish a hash of the deck's seed before the hand and reveal the seed after.`,
+          `The cards themselves are dealt by our server, so play is instant, and each shuffle is [provably fair](/learn/provably-fair-poker): every card is sealed before the deal, and the players' own random numbers decide which ones come out.`,
         ],
       },
       {
@@ -194,7 +194,7 @@ export const ARTICLES: Article[] = [
         h: "Off the blockchain",
         p: [
           `Dealing cards, betting rounds and the clock. Putting every bet onchain would add seconds of delay to each action, so the hand runs on the server and only money movements settle onchain.`,
-          `To keep the deal honest, each hand's deck comes from a secret seed. We publish the seed's SHA-256 hash before the hand and reveal the seed after, so you can rebuild the deck and check nothing changed. See [provably fair poker](/learn/provably-fair-poker).`,
+          `To keep the deal honest, every card in the deck is sealed with its own SHA-256 hash before the hand, and random numbers from the players decide which sealed cards are dealt. Afterwards you can check every card you were shown. See [provably fair poker](/learn/provably-fair-poker).`,
         ],
       },
       {
@@ -216,7 +216,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "provably-fair-poker",
     title: "Provably fair poker: check every shuffle yourself",
-    description: "How a provably fair deal works: a committed seed, a SHA-256 hash published before the hand, and a reveal you can verify after.",
+    description: "How a provably fair deal works: every card sealed before the hand, player randomness in the shuffle, and a check you can run after.",
     updated: "2026-12-22",
     sections: [
       {
@@ -228,21 +228,23 @@ export const ARTICLES: Article[] = [
       {
         h: "How it works on rankedbet.com",
         p: [
-          `Before each hand the server picks a random secret seed and shows you its SHA-256 hash, the commitment. The deck order comes from that seed. After the hand the seed is revealed. Hash it yourself: if it matches the commitment, the seed wasn't swapped, and shuffling with it gives the exact deck that was dealt.`,
-          `The commitment and the last seed appear beside every table, and the [fairness page](/fairness) rebuilds the deck for any past hand.`,
+          `Before each hand the server shuffles a deck and seals all 52 cards separately, each with its own SHA-256 hash. One fingerprint covering all 52 is published. Each player's browser has already sealed a random number of its own, and that list is published with the fingerprint.`,
+          `Only then do the browsers open their numbers. Mixed together, they decide which sealed cards are dealt and in what order. The server can't know that when it seals the deck, and the players can't see what's sealed.`,
+          `After the hand, the cards that were shown are unsealed so you can check them on the [fairness page](/fairness). Folded cards stay sealed for good, so nobody can look up what you threw away.`,
         ],
       },
       {
         h: "What it proves",
         p: [
-          `That the deck was fixed before any cards came out and didn't change based on how people played. Combined with 0% rake, there's no hidden edge for the house.`,
+          `That the deck was fixed before any cards came out, that it didn't change based on how people played, and that your own random number went into the shuffle. Combined with 0% rake, there's no hidden edge for the house.`,
+          `What it can't prove is that nobody with access to the server looked at the cards during a hand. No site that deals from its own server can prove that.`,
         ],
       },
     ],
     faq: [
       {
         q: "Can I verify a hand I played?",
-        a: "Yes. Open the fairness page, pick the hand, and it rebuilds the deck from the revealed seed and checks it against the commitment.",
+        a: "Yes. Open the fairness page and press Verify next to the hand. Your browser checks the sealed cards, the players' numbers and every card you were shown. Sign in to include your own folded cards.",
       },
       { q: "What hash function is used?", a: "SHA-256." },
     ],
@@ -307,7 +309,7 @@ export const ARTICLES: Article[] = [
       },
       {
         h: "4. Is the deal verifiable?",
-        p: [`Look for a published commitment before each hand and a way to check it after. See [provably fair poker](/learn/provably-fair-poker).`],
+        p: [`Look for a deck fingerprint published before each hand and a way to check it after. See [provably fair poker](/learn/provably-fair-poker).`],
       },
       {
         h: "5. Can you try it free?",

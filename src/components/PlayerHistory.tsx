@@ -197,7 +197,7 @@ export default function PlayerHistory({ username }: { username: string }) {
                       {h.handName && <div className="text-xs text-muted">{h.handName}</div>}
                     </td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap">
-                      <Link href={`/fairness?table=${h.table}`} className="text-xs text-muted hover:text-gold" title={`Commitment ${h.seedHash}`}>
+                      <Link href={`/fairness?table=${h.table}`} className="text-xs text-muted hover:text-gold" title={`Deck fingerprint ${h.seedHash}`}>
                         Verify <IconExternalLink size={12} className="inline align-[-2px]" />
                       </Link>
                     </td>
