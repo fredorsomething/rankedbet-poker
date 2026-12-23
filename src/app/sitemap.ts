@@ -14,6 +14,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("", 1, "daily"),
     page("/learn", 0.8),
     ...ARTICLES.map((a) => page(`/learn/${a.slug}`, 0.7, "monthly", a.updated)),
+    page("/blackjack", 0.5, "monthly"),
+    page("/cases", 0.5, "monthly"),
     page("/leaderboard", 0.5, "daily"),
     page("/players", 0.4, "daily"),
     page("/rewards", 0.5),

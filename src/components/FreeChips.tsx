@@ -75,7 +75,7 @@ export function FreeChipsCard({ onResult }: { onResult?: (msg: string, kind: "ok
       <div className="flex-1 min-w-0">
         <div className="font-semibold">Free chips</div>
         <div className="text-sm text-muted">
-          {fmtChips(DAILY_CHIPS)} a day for the free tables
+          {fmtChips(DAILY_CHIPS)} a day for the free tables, blackjack and cases
           {signedIn && (
             <>
               {" "}
@@ -87,6 +87,35 @@ export function FreeChipsCard({ onResult }: { onResult?: (msg: string, kind: "ok
       <button className="btn btn-violet shrink-0" disabled={busy || (signedIn && (!claimable || !me?.username))} onClick={go}>
         {!signedIn ? "Sign in" : busy ? "Claiming…" : claimable ? `Claim ${fmtChips(DAILY_CHIPS)}` : "Claimed"}
       </button>
+    </div>
+  );
+}
+
+/** Daily free-chip claim, shown above the free tables and games. `chips` overrides the balance shown, e.g. mid-round. */
+export function FreeClaim({ onResult, chips: shown }: { onResult: (msg: string, kind: "ok" | "error") => void; chips?: number }) {
+  const { chips, claimable, signedIn, claim, busy } = useFreeChips();
+  return (
+    <div className="flex items-center gap-2.5 mb-2.5 px-1 text-sm text-muted">
+      <span>Play money, no cash value.</span>
+      <div className="ml-auto flex items-center gap-2.5">
+        {signedIn && <Chips v={shown ?? chips} className="text-white font-medium" />}
+        {(!signedIn || claimable) && (
+          <button
+            className="btn btn-violet !py-1 !px-3 text-sm"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                const r = await claim();
+                if (r) onResult(`+${fmtChips(r.claimed)} free chips`, "ok");
+              } catch (e) {
+                onResult((e as Error).message, "error");
+              }
+            }}
+          >
+            {busy ? "Claiming…" : `Claim ${fmtChips(DAILY_CHIPS)}`}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

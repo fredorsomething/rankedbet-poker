@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { DAILY_CHIPS, FREE_STAKES, GAME_NAMES, MAX_ROOMS, STAKES, fmtChips, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
-import { Chips, ChipIcon, ChipsPair, useFreeChips } from "./FreeChips";
+import { FREE_STAKES, GAME_NAMES, MAX_ROOMS, STAKES, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
+import { ChipIcon, ChipsPair, FreeClaim } from "./FreeChips";
+import { GameTabs } from "./GameTabs";
 import { UsdcIcon, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
 import { ContinuePlaying } from "./MyTables";
@@ -85,6 +86,7 @@ export default function Lobby() {
 
   return (
     <div className="p-3 sm:p-6 max-w-[920px] mx-auto">
+      <GameTabs />
       {/* banner, with private tables beside it from tablet width up */}
       <div className="grid md:grid-cols-[minmax(0,440px)_minmax(270px,1fr)] gap-3 mb-4">
         <Hero
@@ -253,35 +255,6 @@ function Row({ t }: { t: LobbyTable }) {
         {full ? "Watch" : "Join"}
       </span>
     </Link>
-  );
-}
-
-/** Daily free-chip claim, shown above the free tables. */
-function FreeClaim({ onResult }: { onResult: (msg: string, kind: "ok" | "error") => void }) {
-  const { chips, claimable, signedIn, claim, busy } = useFreeChips();
-  return (
-    <div className="flex items-center gap-2.5 mb-2.5 px-1 text-sm text-muted">
-      <span>Play money, no cash value.</span>
-      <div className="ml-auto flex items-center gap-2.5">
-        {signedIn && <Chips v={chips} className="text-white font-medium" />}
-        {(!signedIn || claimable) && (
-          <button
-            className="btn btn-violet !py-1 !px-3 text-sm"
-            disabled={busy}
-            onClick={async () => {
-              try {
-                const r = await claim();
-                if (r) onResult(`+${fmtChips(r.claimed)} free chips`, "ok");
-              } catch (e) {
-                onResult((e as Error).message, "error");
-              }
-            }}
-          >
-            {busy ? "Claiming…" : `Claim ${fmtChips(DAILY_CHIPS)}`}
-          </button>
-        )}
-      </div>
-    </div>
   );
 }
 

@@ -9,6 +9,7 @@ import { useApp } from "./Providers";
 import { spendableOf, useDeposit, useWallet } from "./hooks";
 import { LevelShield } from "./ui";
 import { ChipIcon } from "./FreeChips";
+import { GAMES } from "./GameTabs";
 import { MyTablesButton } from "./MyTables";
 import { UsdcIcon } from "./Usdc";
 import { useSettings } from "./Settings";
@@ -70,7 +71,7 @@ export default function TopNav() {
       <Logo />
       <nav className="hidden md:flex items-center gap-1 lg:ml-3">
         {NAV.map((n) => {
-          const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+          const active = n.href === "/" ? GAMES.some((g) => g.href === path) : path.startsWith(n.href);
           return (
             <Link
               key={n.href}
@@ -102,7 +103,7 @@ export default function TopNav() {
             <MyTablesButton />
             <Link
               href="/rewards"
-              title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables"}
+              title={me.chipsClaimable ? "Claim your free chips" : "Free chips for the free tables, blackjack and cases"}
               className="relative hidden lg:flex items-center gap-1.5 bg-panel2 border border-line rounded-lg px-3 py-1.5 hover:border-violet/60"
             >
               <ChipIcon className="text-lg" />
@@ -163,7 +164,7 @@ export default function TopNav() {
                   >
                     <IconSettings size={17} /> Settings
                   </button>
-                  {NAV.map((n) => (
+                  {[...GAMES.slice(1), ...NAV].map((n) => (
                     <Link key={n.href} onClick={() => setMenu(false)} href={n.href} className={`md:hidden ${item}`}>
                       <n.icon size={17} /> {n.label}
                     </Link>

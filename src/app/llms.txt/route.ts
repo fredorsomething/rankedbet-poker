@@ -16,12 +16,15 @@ Key facts:
 - Deposits: USDC on Solana, other tokens swapped to USDC, or a card purchase through a third-party provider (which may charge a fee or verify identity).
 - Withdrawals: onchain USDC transfer to any Solana address, minimum $1, up to five per day.
 - Games: NLH $0.01/$0.02 to $1/$2; PLO $0.02/$0.05 to $0.50/$1; 6-max and heads-up; private tables shared by link or code.
+- Blackjack and Cases, for free chips only (no cash value). Case odds are listed, and every round can be checked.
 - Free tables with 1,000 free chips a day. XP, levels, rank badges, leaderboards, global chat.
 - Provably fair: all 52 cards are sealed with SHA-256 before the deal and players' random numbers decide which are dealt. Shown cards can be verified; folded cards stay private.
 - 18+ only. Players must follow their local laws.
 
 ## Play
 - [Lobby](${SITE_URL}/): all tables
+- [Blackjack](${SITE_URL}/blackjack): free chips
+- [Cases](${SITE_URL}/cases): free chips
 - [Fairness](${SITE_URL}/fairness): verify any hand
 - [Rewards](${SITE_URL}/rewards): daily free chips
 - [Leaderboard](${SITE_URL}/leaderboard)

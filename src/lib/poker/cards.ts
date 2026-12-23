@@ -9,23 +9,25 @@ export function freshDeck(): string[] {
   return d;
 }
 
-/**
- * Deterministic, verifiable shuffle of any list (see fair.ts for how a hand uses it).
- *
- * Fisher-Yates where the j-th random number is the first 6 bytes of
- * sha256(`${seed}:${j}`) interpreted as an integer, reduced with rejection sampling.
- */
-export function shuffleFromSeed<T>(list: T[], seed: string): T[] {
-  const deck = [...list];
+/** Unbiased whole numbers from a seed: the j-th is the first 6 bytes of sha256("seed:j"), with rejection sampling. */
+function numbersFromSeed(seed: string) {
   let counter = 0;
-  const rand = (maxExclusive: number) => {
+  return (maxExclusive: number) => {
     const limit = Math.floor(2 ** 48 / maxExclusive) * maxExclusive;
     for (;;) {
-      const h = createHash("sha256").update(`${seed}:${counter++}`).digest();
-      const n = h.readUIntBE(0, 6);
+      const n = createHash("sha256").update(`${seed}:${counter++}`).digest().readUIntBE(0, 6);
       if (n < limit) return n % maxExclusive;
     }
   };
+}
+
+/** One number from 0 to max - 1. */
+export const numberFromSeed = (seed: string, max: number) => numbersFromSeed(seed)(max);
+
+/** Deterministic, verifiable Fisher-Yates shuffle of any list (see fair.ts and house/rounds.ts for how games use it). */
+export function shuffleFromSeed<T>(list: T[], seed: string): T[] {
+  const deck = [...list];
+  const rand = numbersFromSeed(seed);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = rand(i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];

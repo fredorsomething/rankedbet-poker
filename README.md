@@ -14,6 +14,8 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 | **Earn (opt-in)** | One switch on `/wallet`. Idle USDC is deposited into **Kamino Lend**'s main-market USDC reserve with `deposit_reserve_liquidity`, which mints kUSDC straight into the player's own wallet (no obligation account, no lock-up). The kUSDC exchange rate rises as borrowers pay interest; the APY shown is computed live from the reserve's on-chain rate curve. While it's on, idle USDC (≥ $1) is swept in automatically (never on a table page), and **buy-ins and withdrawals redeem the shortfall in the same transaction**, so the player never has to "unstake" first. Same gasless pattern: the escrow pays fees and the kUSDC account's rent. |
 | **Withdraw** | Same gasless pattern: player signs *wallet → any address*, the escrow pays the fee. Users can also export their private key at any time. |
 
+Blackjack and Cases (`src/lib/house`) are house games for free chips only. Escrow holds players' poker money, so it must never fund house payouts.
+
 `/fairness` shows proof of reserves: escrow USDC balance vs. chips in play plus pending payouts.
 
 ## Stack
