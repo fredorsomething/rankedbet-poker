@@ -38,8 +38,8 @@ export default function TermsPage() {
       <h2>1. About the Services</h2>
       <p>
         rankedbet.com is a peer-to-peer poker room. Players play No-Limit Texas Hold&apos;em and Pot-Limit Omaha against each other using USDC on the Solana
-        blockchain, or using free chips with no cash value. We take <strong>no rake</strong> from pots and never play against you for USDC. Blackjack and Cases
-        are played against the house with free chips only. Free chips can&apos;t be bought, sold, withdrawn or exchanged for anything of value.
+        blockchain, or using free chips with no cash value. We never play against you, we take <strong>no rake</strong> from pots, and we do not offer
+        house-banked casino games.
       </p>
       <p>
         Your balance is held in a self-custodial embedded wallet that belongs to you (see section 5). USDC only leaves your wallet when you sit down at a table,

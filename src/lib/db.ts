@@ -201,26 +201,6 @@ alter table hands add column if not exists fair jsonb;
 create index if not exists hands_table_idx on hands (table_id, id desc);
 create index if not exists hands_players_idx on hands using gin (players jsonb_path_ops);
 
--- games against the house, free chips only (src/lib/house/rounds.ts)
-create table if not exists house_seeds (
-  user_id text primary key references users(id),
-  seed text not null -- secret until its round is over
-);
-create table if not exists house_rounds (
-  id uuid primary key,
-  user_id text not null references users(id),
-  game text not null,
-  bet bigint not null,
-  payout bigint not null default 0,
-  state jsonb not null,
-  server_seed text not null, -- secret while active
-  client_seed text not null,
-  active boolean not null,
-  created_at timestamptz not null default now()
-);
-create index if not exists house_rounds_user_idx on house_rounds (user_id, game, created_at desc);
-create unique index if not exists house_rounds_active_idx on house_rounds (user_id, game) where active;
-
 -- browsers with the site open, for the online count
 create table if not exists visitors (
   id text primary key,

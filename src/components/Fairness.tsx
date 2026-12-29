@@ -92,14 +92,6 @@ export default function Fairness() {
         </ol>
       </div>
 
-      <div className="panel p-5 text-sm text-[#c4c7dc]">
-        <div className="font-display text-base text-white mb-1.5">Blackjack and Cases</div>
-        <p>
-          Before each round we lock in a secret seed and show its hash. Your browser then adds its own random number, and the two together decide the cards or
-          the prize. Our seed is revealed when the round ends. Click any of your last rounds on the game&apos;s page to check it.
-        </p>
-      </div>
-
       <div className="panel p-5">
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <div className="font-display text-base">Recent hands</div>
