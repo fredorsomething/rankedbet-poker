@@ -1,4 +1,5 @@
 import "server-only";
+import { randomInt } from "crypto";
 import { ComputeBudgetProgram, Connection, Keypair, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import bs58 from "bs58";
@@ -134,10 +135,14 @@ export function escrow(): Promise<Escrow> {
 
 export const ata = (owner: PublicKey) => getAssociatedTokenAddressSync(MINT, owner, false);
 
+/**
+ * The small random amounts make every transaction unique. Without them, two transfers of the same
+ * amount built on the same blockhash would be one and the same transaction, with one signature.
+ */
 function budget(units = 80_000): TransactionInstruction[] {
   return [
-    ComputeBudgetProgram.setComputeUnitLimit({ units }),
-    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Number(process.env.PRIORITY_MICROLAMPORTS || 100_000) }),
+    ComputeBudgetProgram.setComputeUnitLimit({ units: units + randomInt(2_000) }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: Number(process.env.PRIORITY_MICROLAMPORTS || 100_000) + randomInt(10_000) }),
   ];
 }
 

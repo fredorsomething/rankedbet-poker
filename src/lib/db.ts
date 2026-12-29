@@ -102,6 +102,10 @@ create table if not exists payouts (
 create index if not exists payouts_status_idx on payouts (status, created_at);
 create index if not exists payouts_user_idx on payouts (user_id, created_at desc);
 
+-- Payments already credited or refunded. One onchain transaction can only ever settle one buy-in.
+create table if not exists settled_payments (signature text primary key);
+insert into settled_payments select signature from deposits where status in ('credited','refunded') and signature is not null on conflict do nothing;
+
 create table if not exists withdrawals (
   id uuid primary key default gen_random_uuid(),
   user_id text not null references users(id),

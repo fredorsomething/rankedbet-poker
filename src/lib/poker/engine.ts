@@ -507,6 +507,8 @@ export function act(s: TableState, cfg: TableConfig, i: number, action: Action, 
       break;
     }
     case "raise": {
+      // NaN passes every comparison below, so refuse it here
+      if (!Number.isSafeInteger(amount)) throw new Error("Invalid amount");
       const maxTo = maxRaiseTo(s, cfg, seat);
       const unit = cfg.unit ?? 1;
       const to = amount === maxTo ? maxTo : Math.floor(amount / unit) * unit;

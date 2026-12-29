@@ -32,7 +32,8 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     } catch (e) {
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
       console.error(e);
-      const msg = e instanceof Error ? e.message : "Server error";
+      // never pass on addresses of our own providers, which can contain keys
+      const msg = e instanceof Error ? e.message.replace(/\w+:\/\/\S+/g, "[address]") : "Server error";
       return NextResponse.json({ error: msg }, { status: 500 });
     }
   };

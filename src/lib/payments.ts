@@ -1,4 +1,5 @@
 import "server-only";
+import type postgres from "postgres";
 import { db, type UserRow } from "./db";
 import { bad } from "./api";
 import { PublicKey } from "@solana/web3.js";
@@ -30,6 +31,7 @@ import {
 import { TABLES } from "./config";
 import type { TableState } from "./poker/engine";
 
+type Tx = postgres.TransactionSql;
 type Profile = UserRow & { username: string; wallet: string };
 
 /* ============================== BUY-IN ============================== */
@@ -106,9 +108,15 @@ export async function completeBuyIn(u: Profile, depositId: string, signedTx: str
   }
   if (!landed) throw bad("Deposit failed");
 
-  return withTable(d.table_id, async (s, _cfg, fx, now, tx) => {
+  const done = await withTable(d.table_id, async (s, _cfg, fx, now, tx) => {
     const [claimed] = await tx`update deposits set status = 'credited', updated_at = now() where id = ${d.id} and status in ('sent','unknown') returning id`;
     if (!claimed) return { seated: false, signature: sent.signature };
+    if (!(await firstUse(tx, sent.signature))) {
+      await tx`update deposits set status = 'failed', error = 'payment already used', updated_at = now() where id = ${d.id}`;
+      const i = s.seats.findIndex((x) => x && x.userId === u.id && x.status === "reserved");
+      if (i >= 0) s.seats[i] = null;
+      return null;
+    }
     const seat = s.seats[d.seat];
     if (seat && seat.userId === u.id && seat.status === "reserved") {
       seat.status = "active";
@@ -123,6 +131,14 @@ export async function completeBuyIn(u: Profile, depositId: string, signedTx: str
     fx.payouts.push({ userId: u.id, wallet: u.wallet, amount: d.amount, reason: "refund" });
     return { seated: false, signature: sent.signature };
   });
+  if (!done) throw bad("That payment was already used for another buy-in. Please try again.");
+  return done;
+}
+
+/** Records a landed payment as settled. False if it already paid for something, so it can never count twice. */
+async function firstUse(tx: Tx, signature: string) {
+  const [row] = await tx`insert into settled_payments (signature) values (${signature}) on conflict do nothing returning signature`;
+  return !!row;
 }
 
 /* ============================== PAYOUTS ============================== */
@@ -151,7 +167,13 @@ async function sendPayout(id: string) {
     await sql`update payouts set status = 'failed', error = ${(err as Error).message}, updated_at = now() where id = ${id}`;
     return;
   }
-  await sql`update payouts set signature = ${built.signature}, last_valid_height = ${built.lastValidBlockHeight}, updated_at = now() where id = ${id}`;
+  // a transaction that already belongs to another cash-out would pay the player once for two: build a new one later
+  const [own] = await sql`update payouts set signature = ${built.signature}, last_valid_height = ${built.lastValidBlockHeight}, updated_at = now()
+    where id = ${id} and not exists (select 1 from payouts where signature = ${built.signature}) returning id`;
+  if (!own) {
+    await sql`update payouts set status = 'failed', error = 'duplicate transaction', updated_at = now() where id = ${id}`;
+    return;
+  }
   try {
     await broadcastAndConfirm(built);
     await sql`update payouts set status = 'sent', error = null, updated_at = now() where id = ${id}`;
@@ -163,6 +185,8 @@ async function sendPayout(id: string) {
 
 /* ============================ WITHDRAWALS ============================ */
 
+const WITHDRAWALS_PER_DAY = 5;
+
 export async function prepareWithdraw(u: Profile, destination: string, amount: number) {
   if (!isValidAddress(destination)) throw bad("Enter a valid Solana wallet address");
   if (destination === u.wallet) throw bad("That's your own wallet");
@@ -172,13 +196,12 @@ export async function prepareWithdraw(u: Profile, destination: string, amount: n
   const sql = await db();
   const [{ n }] = await sql<{ n: number }[]>`
     select count(*)::int as n from withdrawals where user_id = ${u.id} and status in ('sent','confirmed') and created_at > now() - interval '24 hours'`;
-  if (n >= 5) throw bad("Withdrawal limit reached (5 per 24h)");
-  const e = await escrow();
+  if (n >= WITHDRAWALS_PER_DAY) throw bad("Withdrawal limit reached (5 per 24h)");
+  if ((await escrowSol()) < 5_000_000) throw bad("The house fee wallet is low on SOL. Please try again shortly.");
   const t = await buildUserTransfer(u.wallet, destination, amount);
   const [w] = await sql<{ id: string }[]>`
     insert into withdrawals (user_id, destination, amount, message, last_valid_height)
     values (${u.id}, ${destination}, ${amount}, ${t.message}, ${t.lastValidBlockHeight}) returning id`;
-  void e;
   return { withdrawalId: w.id, transaction: t.transaction };
 }
 
@@ -188,6 +211,14 @@ export async function completeWithdraw(u: Profile, withdrawalId: string, signedT
     update withdrawals set status = 'submitting', updated_at = now()
     where id = ${withdrawalId} and user_id = ${u.id} and status = 'created' returning id, message, last_valid_height`;
   if (!w) throw bad("Withdrawal not found or already submitted");
+  // counted again here, after claiming, so preparing many at once can't get around the limit
+  const [{ n }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from withdrawals
+    where user_id = ${u.id} and status in ('submitting','sent','confirmed') and updated_at > now() - interval '24 hours'`;
+  if (n > WITHDRAWALS_PER_DAY) {
+    await sql`update withdrawals set status = 'failed', error = 'daily limit', updated_at = now() where id = ${w.id}`;
+    throw bad("Withdrawal limit reached (5 per 24h)");
+  }
   let sent: Awaited<ReturnType<typeof cosignAndSend>>;
   try {
     sent = await cosignAndSend(signedTx, w.message, u.wallet, w.last_valid_height);
@@ -326,6 +357,10 @@ export async function reconcile(force = false) {
       await sql.begin(async (tx) => {
         const [c] = await tx`update deposits set status = 'refunded', updated_at = now() where id = ${d.id} and status in ('sent','unknown') returning id`;
         if (!c) return;
+        if (!(await firstUse(tx, d.signature))) {
+          await tx`update deposits set status = 'failed', error = 'payment already used', updated_at = now() where id = ${d.id}`;
+          return;
+        }
         const [u] = await tx<{ wallet: string }[]>`select wallet from users where id = ${d.user_id}`;
         await tx`insert into payouts (user_id, wallet, amount, table_id, reason) values (${d.user_id}, ${u.wallet}, ${d.amount}, ${d.table_id}, 'refund')`;
       });
