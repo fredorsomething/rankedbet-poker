@@ -1,5 +1,6 @@
 import { ARTICLES } from "@/lib/articles";
 import { SITE_URL } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
 
@@ -18,6 +19,7 @@ Key facts:
 - Games: NLH $0.01/$0.02 to $1/$2; PLO $0.02/$0.05 to $0.50/$1; 6-max and heads-up; private tables shared by link or code.
 - Free tables with 1,000 free chips a day. XP, levels, rank badges, leaderboards, global chat.
 - Provably fair: all 52 cards are sealed with SHA-256 before the deal and players' random numbers decide which are dealt. Shown cards can be verified; folded cards stay private.
+- Open source: all of the site's code is public at ${SITE.repo}.
 - 18+ only. Players must follow their local laws.
 
 ## Play

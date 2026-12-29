@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DAILY_CHIPS, FREE_STAKES, GAME_NAMES, MAX_ROOMS, STAKES, fmtChips, isFree, makeDef, type Currency, type Game, type TableDef } from "@/lib/config";
+import { OpenSourceBanner } from "./OpenSource";
 import { Chips, ChipIcon, ChipsPair, useFreeChips } from "./FreeChips";
 import { UsdcIcon, UsdcPair } from "./Usdc";
 import { useApp } from "./Providers";
@@ -97,6 +98,7 @@ export default function Lobby() {
         />
         {wide && privateRooms}
       </div>
+      <OpenSourceBanner />
       <ContinuePlaying />
 
       <div className="flex items-center gap-2 mb-2.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0">

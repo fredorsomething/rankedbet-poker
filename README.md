@@ -1,13 +1,13 @@
-# RankedBet: onchain poker
+# rankedbet.com
 
-No-limit Texas Hold'em on Solana with USDC chips. No KYC, no rake, and no custody of idle funds: a player's
+The full source code of [rankedbet.com](https://rankedbet.com): No-Limit Hold'em and Pot-Limit Omaha on Solana, for USDC or free chips. No KYC, no rake, and no custody of idle funds: a player's
 money sits in their own Privy embedded wallet and only moves into the table escrow while they are seated.
 
 ## How money moves
 
 | Step | What happens |
 | --- | --- |
-| **Deposit** | The **⚡ Deposit** button opens [Glide](https://paywithglide.xyz) (`@paywithglide/glide-react`, app id `rankedbet`): pay with a card, an exchange, or almost any token on any chain, and it settles as **USDC on Solana straight into the player's Privy embedded wallet** (`recipient` = their wallet, `currencyId` = `solana:101/token:EPjF…Dt1v`). Players can also send Solana USDC to their address directly. |
+| **Deposit** | The **Deposit** button opens [Glide](https://paywithglide.xyz) (`@paywithglide/glide-react`, app id `rankedbet`): pay with a card, an exchange, or almost any token on any chain, and it settles as **USDC on Solana straight into the player's Privy embedded wallet** (`recipient` = their wallet, `currencyId` = `solana:101/token:EPjF…Dt1v`). Players can also send Solana USDC to their address directly. |
 | **Buy-in** | The server builds a USDC transfer *wallet → escrow* with the **escrow as fee payer**. The player signs it with their embedded wallet; the server checks the message is byte-for-byte what it built, co-signs and broadcasts. Players never need SOL. |
 | **Play** | Chips are tracked in Postgres. All 52 cards are sealed (hashed one by one) before dealing and players' random numbers decide which are dealt; only shown cards are unsealed (`src/lib/poker/fair.ts`, `/fairness`). Never publish `hands.seed`: it reveals folded cards. |
 | **Cash out** | Leaving a table (or getting auto-removed after idling or disconnecting) queues a payout *escrow → player wallet*. The tx signature is stored **before** broadcast, so a crash can never double-pay or lose a payout: `reconcile()` settles anything in limbo once its blockhash expires. |
@@ -15,6 +15,12 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 | **Withdraw** | Same gasless pattern: player signs *wallet → any address*, the escrow pays the fee. Users can also export their private key at any time. |
 
 `/fairness` shows proof of reserves: escrow USDC balance vs. chips in play plus pending payouts.
+
+## Provably fair
+
+- `src/lib/poker/fair.ts` seals the deck and deals; `src/lib/poker/fairCheck.ts` is the check that runs in the player's browser.
+- Check any finished hand at [rankedbet.com/fairness](https://rankedbet.com/fairness), which also links the exact commit the site was built from.
+- `npx tsx scripts/fair.ts` plays hundreds of hands and checks every deal, including tampered ones.
 
 ## Stack
 
@@ -27,7 +33,7 @@ money sits in their own Privy embedded wallet and only moves into the table escr
 
 ## Code map
 
-- `src/lib/poker/engine.ts`: pure NLHE state machine (blinds, side pots, all-ins, timeouts, sit-out, leave)
+- `src/lib/poker/engine.ts`: pure Hold'em and Omaha state machine (blinds, side pots, all-ins, timeouts, sit-out, leave)
 - `src/lib/poker/evaluator.ts`: 7-card hand evaluator
 - `src/lib/game.ts`: DB-locked table operations, stats/XP/badges
 - `src/lib/payments.ts`: buy-ins, payouts, withdrawals, reconciliation, reserves
@@ -54,3 +60,10 @@ The schema is created automatically on first request.
 - Earn self-test: `GET /api/cron?selftest=earn&part=roundtrip` with `Authorization: Bearer $CRON_SECRET` reads the
   Kamino reserve and simulates (never sends) a deposit + redeem. Set `EARN_DISABLED=1` to hide Earn.
 - Enable the login methods you want in the Privy dashboard. Card and cross-chain deposits are handled by Glide, so Privy's funding methods can stay off.
+
+## License
+
+[AGPL-3.0](LICENSE): you can use, change and share this code, but if you run a changed version as a service you must publish your changes too.
+The rankedbet.com name, logo and artwork are not covered by the license.
+
+Found a security problem? See [SECURITY.md](SECURITY.md).

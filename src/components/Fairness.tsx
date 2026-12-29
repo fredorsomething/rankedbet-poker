@@ -7,6 +7,7 @@ import type { Proof } from "@/lib/poker/fair";
 import { checkHand, type Check } from "@/lib/poker/fairCheck";
 import { seenHand } from "@/lib/shuffleClient";
 import { useApp } from "./Providers";
+import { OpenSourcePanel } from "./OpenSource";
 import { PlayingCard } from "./ui";
 import { IconCircleCheck, IconCircleX, IconInfoCircle, IconShieldCheck } from "@tabler/icons-react";
 
@@ -91,6 +92,8 @@ export default function Fairness() {
           <li>Afterwards only the cards that were shown are unsealed. Folded cards stay private.</li>
         </ol>
       </div>
+
+      <OpenSourcePanel />
 
       <div className="panel p-5">
         <div className="flex flex-wrap items-center gap-3 mb-3">

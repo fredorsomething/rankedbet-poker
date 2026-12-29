@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconMail } from "@tabler/icons-react";
+import { IconBrandGithub, IconMail } from "@tabler/icons-react";
 import { SITE } from "@/lib/site";
 import { DiscordIcon, XIcon } from "./StatsBar";
 import { Logo } from "./TopNav";
@@ -34,6 +34,9 @@ export default function Footer() {
           <div className="sm:ml-auto flex items-center gap-4 text-muted">
             <a href={`mailto:${SITE.email}`} className="hover:text-white" aria-label="Email">
               <IconMail size={18} />
+            </a>
+            <a href={SITE.repo} target="_blank" rel="noreferrer" className="hover:text-white" aria-label="Source code on GitHub">
+              <IconBrandGithub size={18} />
             </a>
             {SITE.socials.x && (
               <a href={SITE.socials.x} target="_blank" rel="noreferrer" className="hover:text-white" aria-label="X">
